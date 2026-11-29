@@ -4,8 +4,11 @@
 
 ### user release notes
 
-- replace up/down reorder buttons with drag-and-drop handles in playback queue and settings home sections.
-- add playlist track reordering for playlist owners and smart playlist indicators.
+- ui refinements for reordering items in playback queue and home sections.
+- add smart playlist indicator.
+- add edit option in playlist menu.
+- add edit playlist screen (wip) with support for:
+  - reordering tracks.
 
 ### internal notes
 

@@ -14,14 +14,14 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
     - [x] universal artist & playlist rows (`<ArtistRow />` / `<PlaylistRow />`) across library and search
     - [/] specialized song list extensibility for download queue and pending scrobbles
 
-- [ ] **playlist management & mutations** (`lib-1`)
+- [/] **playlist management & mutations** (`lib-1`)
   - **context:** only read paths exist (`getPlaylists`, `getPlaylist`). there is no create/update/delete api or ui.
   - **task:**
-    - create new playlist dialog.
-    - "add to playlist" from song menus across player and library.
-    - remove songs from a playlist.
-    - reorder songs within a playlist (`updatePlaylist`).
-    - delete playlist.
+    - [ ] create new playlist dialog.
+    - [ ] "add to playlist" from song menus across player and library.
+    - [ ] remove songs from a playlist.
+    - [x] reorder songs within a playlist (`updatePlaylist`).
+    - [ ] delete playlist.
 
 - [ ] **playlist details local caching** (`lib-2`)
   - **context:** [`app/(main)/library/playlist/[id].tsx`](<./app/(main)/library/playlist/[id].tsx>) fetches songs from the network on every open.
@@ -77,6 +77,12 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
 
 - [ ] **tap-to-expand artwork audit across the app** (`ui-8`)
   - **task:** audit all artwork surfaces across the app (album, artist, playlist, player, etc.) and ensure tap-to-expand via `ModalArtViewer` works consistently.
+
+- [ ] **fix test audio button in settings**
+  - **task:** investigate and fix the test audio button in `app/(main)/settings.tsx`.
+
+- [ ] **navidrome server & client version compatibility notice**
+  - **task:** surface the connected navidrome server version and notify users when an older server version lacks support for features (e.g. smart playlist detection in `0.60.2+`).
 
 ## security
 

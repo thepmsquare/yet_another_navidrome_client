@@ -23,7 +23,6 @@ import {
   getServerConnectionState,
   pingServerUrl,
   removeServerUrl,
-  saveServerUrls,
   switchActiveServerUrl,
 } from "@/services/connection";
 import {
@@ -317,19 +316,6 @@ export default function SettingsScreen() {
         },
       ],
     );
-  }
-
-  async function handleMoveServerUrl(index: number, direction: "up" | "down") {
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= serverUrls.length) return;
-
-    const copy = [...serverUrls];
-    const [moved] = copy.splice(index, 1);
-    copy.splice(targetIndex, 0, moved);
-
-    setServerUrls(copy);
-    await saveServerUrls(copy);
-    triggerHapticSelection();
   }
 
   async function handleToggleSectionVisibility(id: string) {
@@ -744,20 +730,6 @@ export default function SettingsScreen() {
                     flexWrap: "wrap",
                   }}
                 >
-                  <IconButton
-                    icon="arrow-up"
-                    size={18}
-                    disabled={index === 0}
-                    onPress={() => handleMoveServerUrl(index, "up")}
-                    accessibilityLabel="move up"
-                  />
-                  <IconButton
-                    icon="arrow-down"
-                    size={18}
-                    disabled={index === serverUrls.length - 1}
-                    onPress={() => handleMoveServerUrl(index, "down")}
-                    accessibilityLabel="move down"
-                  />
                   <Button
                     mode="outlined"
                     compact
