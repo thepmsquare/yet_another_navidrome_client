@@ -261,6 +261,9 @@ export const playlistSchema = z.object({
   changed: z.string().optional().nullable(),
   coverArt: z.string().optional().nullable(),
   allowedUser: z.array(z.string()).optional().nullable(),
+  readOnly: z.boolean().optional().nullable(),
+  readonly: z.boolean().optional().nullable(),
+  validUntil: z.string().optional().nullable(),
 });
 
 export const getPlaylistsResponseSchema = z.object({
@@ -462,3 +465,12 @@ export type GetArtistInfoResponse = z.infer<typeof getArtistInfoResponseSchema>;
 export type SubsonicGetArtistInfoResponseWrapper = z.infer<
   typeof subsonicGetArtistInfoResponseWrapperSchema
 >;
+
+export interface UpdatePlaylistParams {
+  playlistId: string;
+  name?: string;
+  comment?: string;
+  public?: boolean;
+  songIdToAdd?: string[];
+  songIndexToRemove?: number[];
+}

@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   Avatar,
@@ -12,11 +12,12 @@ import {
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { getPlaylist } from "@/services/api";
+import { getPlaylist, getStoredCredentials } from "@/services/api";
 import { addToQueue, playPlaylist } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
 import { Playlist, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
+import { isPlaylistReadOnly, isSmartPlaylist } from "@/utils/playlist";
 import { shape, spacing } from "@/utils/spacing";
 
 export interface PlaylistContextMenuModalProps {
@@ -37,6 +38,13 @@ export function PlaylistContextMenuModal({
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const [currentUsername, setCurrentUsername] = useState<string | null>(null);
+
+  useEffect(() => {
+    getStoredCredentials()
+      .then((creds) => setCurrentUsername(creds.username))
+      .catch(() => {});
+  }, []);
 
   const fetchPlaylistSongs = useCallback(async () => {
     if (!playlist) return [];
@@ -81,7 +89,9 @@ export function PlaylistContextMenuModal({
     const songs = await fetchPlaylistSongs();
     if (songs.length > 0) {
       await addToQueue(songs);
-      showSnackbar(`added ${songs.length} ${songs.length === 1 ? "track" : "tracks"} to queue`);
+      showSnackbar(
+        `added ${songs.length} ${songs.length === 1 ? "track" : "tracks"} to queue`,
+      );
     } else {
       showSnackbar("no tracks found in playlist");
     }
@@ -101,13 +111,34 @@ export function PlaylistContextMenuModal({
     }
   }, [playlist, onDismiss, onGoToPlaylist, router]);
 
+  const canEdit = Boolean(
+    playlist &&
+    currentUsername &&
+    !isPlaylistReadOnly(playlist) &&
+    (!playlist.owner || playlist.owner === currentUsername),
+  );
+
+  const handleEditPlaylist = useCallback(() => {
+    if (!playlist) return;
+    triggerHapticSelection();
+    onDismiss();
+    router.push({
+      pathname: "/(main)/library/playlist/edit/[id]",
+      params: { id: playlist.id },
+    });
+  }, [playlist, onDismiss, router]);
+
   if (!playlist) return null;
 
+  const smart = isSmartPlaylist(playlist);
   const artUrl = getArtUrl ? getArtUrl(playlist.coverArt) : null;
-  const subtitle =
+  const trackCountText =
     playlist.songCount !== undefined && playlist.songCount !== null
       ? `${playlist.songCount} ${playlist.songCount === 1 ? "track" : "tracks"}`
       : null;
+  const subtitle =
+    [smart ? "smart" : null, trackCountText].filter(Boolean).join(" • ") ||
+    null;
 
   return (
     <Portal>
@@ -135,13 +166,20 @@ export function PlaylistContextMenuModal({
         <View style={styles.header}>
           {artUrl ? (
             <Image
-              source={{ uri: artUrl, cacheKey: `${playlist.coverArt ?? playlist.id}-300` }}
+              source={{
+                uri: artUrl,
+                cacheKey: `${playlist.coverArt ?? playlist.id}-300`,
+              }}
               style={styles.headerArtwork}
               contentFit="cover"
               transition={200}
             />
           ) : (
-            <Avatar.Icon size={44} icon="playlist-music" style={styles.headerArtworkFallback} />
+            <Avatar.Icon
+              size={44}
+              icon="playlist-music"
+              style={styles.headerArtworkFallback}
+            />
           )}
           <View style={styles.headerTextContainer}>
             <Text
@@ -259,6 +297,30 @@ export function PlaylistContextMenuModal({
             </Text>
           </View>
         </TouchableRipple>
+
+        {canEdit && (
+          <TouchableRipple
+            onPress={handleEditPlaylist}
+            accessibilityRole="button"
+            accessibilityLabel="edit playlist"
+            style={styles.menuItem}
+          >
+            <View style={styles.menuItemRow}>
+              <IconButton
+                icon="pencil"
+                size={24}
+                iconColor={theme.colors.onSurface}
+                style={styles.menuIcon}
+              />
+              <Text
+                variant="bodyLarge"
+                style={[styles.menuLabel, { color: theme.colors.onSurface }]}
+              >
+                edit
+              </Text>
+            </View>
+          </TouchableRipple>
+        )}
       </Modal>
     </Portal>
   );

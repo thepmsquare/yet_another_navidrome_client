@@ -1,5 +1,6 @@
 import {
   client_app_sync,
+  computePlaylistReorderUpdate,
   getCoverArtBaseUrl,
   getCoverArtUrl,
   getPlaylist,
@@ -18,6 +19,7 @@ import {
   star,
   subscribeAuthState,
   unstar,
+  updatePlaylist,
 } from "@/services/api";
 import * as db from "@/services/db";
 import * as SecureStore from "expo-secure-store";
@@ -1417,6 +1419,128 @@ describe("api service", () => {
       });
 
       await expect(unstar("song-1")).resolves.toBe(true);
+    });
+  });
+
+  describe("computePlaylistReorderUpdate", () => {
+    it("should return null when order is unchanged", () => {
+      expect(
+        computePlaylistReorderUpdate(["s1", "s2", "s3"], ["s1", "s2", "s3"]),
+      ).toBeNull();
+    });
+
+    it("should compute minimal suffix diff when tail tracks are swapped", () => {
+      expect(
+        computePlaylistReorderUpdate(
+          ["s1", "s2", "s3", "s4"],
+          ["s1", "s2", "s4", "s3"],
+        ),
+      ).toEqual({
+        songIndexToRemove: [2, 3],
+        songIdToAdd: ["s4", "s3"],
+      });
+    });
+
+    it("should handle moving first track to last and duplicate song ids", () => {
+      expect(
+        computePlaylistReorderUpdate(
+          ["s1", "s2", "s1", "s3"],
+          ["s2", "s1", "s3", "s1"],
+        ),
+      ).toEqual({
+        songIndexToRemove: [0, 1, 2, 3],
+        songIdToAdd: ["s2", "s1", "s3", "s1"],
+      });
+    });
+  });
+
+  describe("updatePlaylist", () => {
+    it("should throw error if playlistId is missing", async () => {
+      await expect(updatePlaylist({ playlistId: "" })).rejects.toThrow(
+        "playlistId is required",
+      );
+    });
+
+    it("should POST form-urlencoded params and resolve true on ok", async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          "subsonic-response": {
+            status: "ok",
+            version: "1.16.1",
+          },
+        }),
+      });
+
+      const result = await updatePlaylist({
+        playlistId: "pl-1",
+        name: "My Mix",
+        comment: "updated",
+        public: true,
+        songIndexToRemove: [1, 2],
+        songIdToAdd: ["s3", "s2"],
+      });
+
+      expect(result).toBe(true);
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining(
+          "https://music.example.com/rest/updatePlaylist.view?",
+        ),
+        expect.objectContaining({
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+        }),
+      );
+
+      const [, fetchOpts] = (global.fetch as jest.Mock).mock.calls[0];
+      const sentBody = new URLSearchParams(fetchOpts.body);
+      expect(sentBody.get("playlistId")).toBe("pl-1");
+      expect(sentBody.get("name")).toBe("My Mix");
+      expect(sentBody.get("comment")).toBe("updated");
+      expect(sentBody.get("public")).toBe("true");
+      expect(sentBody.getAll("songIndexToRemove")).toEqual(["1", "2"]);
+      expect(sentBody.getAll("songIdToAdd")).toEqual(["s3", "s2"]);
+    });
+
+    it("should throw error on non-ok http status", async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+      });
+
+      await expect(
+        updatePlaylist({ playlistId: "pl-1", name: "fail" }),
+      ).rejects.toThrow("updatePlaylist request failed with status 500");
+    });
+
+    it("should throw error if subsonic status is failed", async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          "subsonic-response": {
+            status: "failed",
+            version: "1.16.1",
+            error: { code: 50, message: "only owner can update playlist" },
+          },
+        }),
+      });
+
+      await expect(
+        updatePlaylist({ playlistId: "pl-1", songIndexToRemove: [0] }),
+      ).rejects.toThrow("only owner can update playlist");
+    });
+
+    it("should throw error if response fails schema parsing", async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ unexpected: true }),
+      });
+
+      await expect(
+        updatePlaylist({ playlistId: "pl-1", public: false }),
+      ).rejects.toThrow("failed to parse updatePlaylist response");
     });
   });
 });

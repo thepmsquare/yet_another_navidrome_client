@@ -107,6 +107,7 @@ describe("db service", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPrepareSync.mockReturnValue(mockStmt);
+    mockGetAllSync.mockReturnValue([]);
   });
 
   describe("initDatabase and getDb", () => {
@@ -147,6 +148,7 @@ describe("db service", () => {
       const fakeDb = {
         execSync: jest.fn(),
         getFirstSync: jest.fn().mockReturnValue({ user_version: 0 }),
+        getAllSync: jest.fn().mockReturnValue([]),
         withTransactionSync: jest.fn((cb: () => void) => cb()),
       };
 
@@ -436,6 +438,8 @@ describe("db service", () => {
         "2026-01-01",
         "2026-01-02",
         "pl-cov-1",
+        null,
+        null,
       ]);
       expect(mockStmt.finalizeSync).toHaveBeenCalledTimes(1);
     });

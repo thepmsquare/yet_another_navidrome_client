@@ -5,11 +5,14 @@
 ### user release notes
 
 - replace up/down reorder buttons with drag-and-drop handles in playback queue and settings home sections.
+- add playlist track reordering for playlist owners and smart playlist indicators.
 
 ### internal notes
 
 - add reusable DraggableList component using react-native-gesture-handler and react-native-reanimated.
 - add optional leftActions slot to SongRow and use it for left-aligned drag handles in PlaybackQueueSongRow.
+- add updatePlaylist and computePlaylistReorderUpdate in services/api.ts with dedicated playlist edit screen.
+- persist OpenSubsonic readOnly/readonly and validUntil playlist fields in sqlite and guard smart playlists from editing.
 
 ## 2.43.1+92
 

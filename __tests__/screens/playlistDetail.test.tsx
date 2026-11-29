@@ -2,19 +2,24 @@ import React from "react";
 import renderer from "react-test-renderer";
 
 import PlaylistDetailScreen from "@/app/(main)/library/playlist/[id]";
-import { getCoverArtBaseUrl, getPlaylist } from "@/services/api";
+import {
+  getCoverArtBaseUrl,
+  getPlaylist,
+  getStoredCredentials,
+} from "@/services/api";
 import { getAllSongCacheEntries, getPlaylistById } from "@/services/db";
 import { playPlaylist } from "@/services/player";
 import { subscribeSongCache } from "@/services/songCache";
 import { Child, Playlist } from "@/types";
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 let mockParams = { id: "playlist-1" };
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({
     back: mockBack,
-    push: jest.fn(),
+    push: mockPush,
   }),
   useLocalSearchParams: () => mockParams,
   useFocusEffect: jest.fn(),
@@ -39,6 +44,7 @@ jest.mock("@/components/SongCacheButton", () => ({
 jest.mock("@/services/api", () => ({
   getCoverArtBaseUrl: jest.fn(),
   getPlaylist: jest.fn(),
+  getStoredCredentials: jest.fn(),
 }));
 
 jest.mock("@/services/db", () => ({
@@ -96,6 +102,11 @@ describe("PlaylistDetailScreen", () => {
     (getCoverArtBaseUrl as jest.Mock).mockResolvedValue(
       (id?: string | null) => (id ? `https://art/${id}` : null),
     );
+    (getStoredCredentials as jest.Mock).mockResolvedValue({
+      username: "admin",
+      serverUrl: "https://example.com",
+      password: "pw",
+    });
   });
 
   it("plays from track 1 (index 0) when top play icon is pressed after songs load", async () => {
@@ -128,10 +139,14 @@ describe("PlaylistDetailScreen", () => {
     });
   });
 
-  it("disables top play icon when songs list is empty", async () => {
-    (getPlaylistById as jest.Mock).mockReturnValue(mockPlaylist);
+  it("disables top play icon when playlist has no songs", async () => {
+    (getPlaylistById as jest.Mock).mockReturnValue({
+      ...mockPlaylist,
+      songCount: 0,
+    });
     (getPlaylist as jest.Mock).mockResolvedValue({
       ...mockPlaylist,
+      songCount: 0,
       entry: [],
     });
 
@@ -180,6 +195,93 @@ describe("PlaylistDetailScreen", () => {
     });
 
     expect(getPlaylist).toHaveBeenCalledTimes(2);
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("hides edit playlist action when user does not own playlist", async () => {
+    (getStoredCredentials as jest.Mock).mockResolvedValue({
+      username: "other_user",
+      serverUrl: "https://example.com",
+      password: "pw",
+    });
+    (getPlaylistById as jest.Mock).mockReturnValue(mockPlaylist);
+    (getPlaylist as jest.Mock).mockResolvedValue({
+      ...mockPlaylist,
+      entry: mockSongs,
+    });
+
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistDetailScreen />);
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const editAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "edit playlist");
+    expect(editAction).toBeUndefined();
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("navigates to playlist edit screen when owner presses edit playlist", async () => {
+    (getPlaylistById as jest.Mock).mockReturnValue(mockPlaylist);
+    (getPlaylist as jest.Mock).mockResolvedValue({
+      ...mockPlaylist,
+      entry: mockSongs,
+    });
+
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistDetailScreen />);
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const editAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "edit playlist");
+    expect(editAction).toBeDefined();
+
+    renderer.act(() => {
+      editAction.props.onPress();
+    });
+
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/(main)/library/playlist/edit/[id]",
+      params: { id: "playlist-1" },
+    });
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("hides edit playlist action when playlist is readOnly (smart playlist)", async () => {
+    (getPlaylistById as jest.Mock).mockReturnValue({
+      ...mockPlaylist,
+      readOnly: true,
+    });
+    (getPlaylist as jest.Mock).mockResolvedValue({
+      ...mockPlaylist,
+      readOnly: true,
+      entry: mockSongs,
+    });
+
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistDetailScreen />);
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const editAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "edit playlist");
+    expect(editAction).toBeUndefined();
 
     renderer.act(() => {
       component.unmount();

@@ -173,4 +173,48 @@ describe("PlaylistRow", () => {
     const modal = root.findByType("PlaylistContextMenuModal" as any);
     expect(modal.props.visible).toBe(true);
   });
+
+  it("shows smart indicator only when both readOnly and validUntil are set", () => {
+    let smartComponent: any;
+    renderer.act(() => {
+      smartComponent = renderer.create(
+        <PlaylistRow
+          playlist={{
+            ...mockPlaylist,
+            readOnly: true,
+            validUntil: "2026-11-29T14:00:00Z",
+          }}
+          getArtUrl={mockGetArtUrl}
+        />,
+      );
+    });
+
+    const { Text } = require("react-native-paper");
+    const smartTexts = smartComponent.root.findAllByType(Text);
+    expect(
+      smartTexts.some((t: any) => t.props.children === "smart • 25 tracks"),
+    ).toBe(true);
+
+    let readOnlyNonSmartComponent: any;
+    renderer.act(() => {
+      readOnlyNonSmartComponent = renderer.create(
+        <PlaylistRow
+          playlist={{ ...mockPlaylist, readOnly: true }}
+          getArtUrl={mockGetArtUrl}
+        />,
+      );
+    });
+
+    const nonSmartTexts = readOnlyNonSmartComponent.root.findAllByType(Text);
+    expect(
+      nonSmartTexts.some((t: any) => t.props.children === "25 tracks"),
+    ).toBe(true);
+    expect(
+      nonSmartTexts.some(
+        (t: any) =>
+          typeof t.props.children === "string" &&
+          t.props.children.includes("smart"),
+      ),
+    ).toBe(false);
+  });
 });

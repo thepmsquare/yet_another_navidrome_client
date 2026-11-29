@@ -42,6 +42,7 @@ import {
   subsonicSearch3ResponseWrapperSchema,
   SyncResult,
   UnstarParams,
+  UpdatePlaylistParams,
   ServerUrlItem,
 } from "@/types";
 import { APP_FULL_NAME } from "@/utils/constants";
@@ -703,6 +704,107 @@ export async function getPlaylist(
   }
 
   return res.playlist;
+}
+
+export function computePlaylistReorderUpdate(
+  originalSongIds: string[],
+  reorderedSongIds: string[],
+): { songIndexToRemove: number[]; songIdToAdd: string[] } | null {
+  const minLen = Math.min(originalSongIds.length, reorderedSongIds.length);
+  let firstDiff = 0;
+  while (
+    firstDiff < minLen &&
+    originalSongIds[firstDiff] === reorderedSongIds[firstDiff]
+  ) {
+    firstDiff++;
+  }
+
+  if (
+    firstDiff === originalSongIds.length &&
+    firstDiff === reorderedSongIds.length
+  ) {
+    return null;
+  }
+
+  const songIndexToRemove: number[] = [];
+  for (let i = firstDiff; i < originalSongIds.length; i++) {
+    songIndexToRemove.push(i);
+  }
+
+  const songIdToAdd = reorderedSongIds.slice(firstDiff);
+
+  return { songIndexToRemove, songIdToAdd };
+}
+
+export async function updatePlaylist(
+  params: UpdatePlaylistParams,
+): Promise<boolean> {
+  if (
+    !params ||
+    typeof params.playlistId !== "string" ||
+    params.playlistId.trim() === ""
+  ) {
+    throw new Error("playlistId is required");
+  }
+
+  const bodyParams = new URLSearchParams();
+  bodyParams.append("playlistId", params.playlistId);
+
+  if (params.name !== undefined) {
+    bodyParams.append("name", params.name);
+  }
+  if (params.comment !== undefined) {
+    bodyParams.append("comment", params.comment);
+  }
+  if (typeof params.public === "boolean") {
+    bodyParams.append("public", params.public ? "true" : "false");
+  }
+  if (params.songIdToAdd) {
+    for (const songId of params.songIdToAdd) {
+      if (typeof songId === "string" && songId.trim() !== "") {
+        bodyParams.append("songIdToAdd", songId);
+      }
+    }
+  }
+  if (params.songIndexToRemove) {
+    for (const idx of params.songIndexToRemove) {
+      if (Number.isInteger(idx) && idx >= 0) {
+        bodyParams.append("songIndexToRemove", String(idx));
+      }
+    }
+  }
+
+  const creds = await getStoredCredentials();
+  const restBase = getRestBaseUrl(creds.serverUrl);
+  const authQuery = await buildAuthParams(creds);
+
+  const url = `${restBase}/updatePlaylist.view?${authQuery}`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: bodyParams.toString(),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `updatePlaylist request failed with status ${response.status}`,
+    );
+  }
+
+  const data = await response.json();
+  const parsed = subsonicResponseWrapperSchema.safeParse(data);
+  if (!parsed.success) {
+    throw new Error("failed to parse updatePlaylist response");
+  }
+
+  const res = parsed.data["subsonic-response"];
+  if (res.status !== "ok") {
+    throw new Error(res.error?.message || "updatePlaylist failed");
+  }
+
+  return true;
 }
 
 export async function setRating(params: SetRatingParams): Promise<boolean>;

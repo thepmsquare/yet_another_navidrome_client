@@ -2,7 +2,7 @@ import React from "react";
 import renderer from "react-test-renderer";
 
 import { PlaylistContextMenuModal } from "@/components/PlaylistContextMenuModal";
-import { getPlaylist } from "@/services/api";
+import { getPlaylist, getStoredCredentials } from "@/services/api";
 import { addToQueue, playPlaylist } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
 import { Playlist } from "@/types";
@@ -34,6 +34,7 @@ jest.mock("expo-image", () => ({
 
 jest.mock("@/services/api", () => ({
   getPlaylist: jest.fn(),
+  getStoredCredentials: jest.fn(),
 }));
 
 jest.mock("@/services/player", () => ({
@@ -64,6 +65,11 @@ const mockSongs = [
 describe("PlaylistContextMenuModal", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (getStoredCredentials as jest.Mock).mockResolvedValue({
+      username: "admin",
+      serverUrl: "https://example.com",
+      password: "pw",
+    });
     (getPlaylist as jest.Mock).mockResolvedValue({
       id: "pl-1",
       name: "classic rock",
@@ -146,5 +152,70 @@ describe("PlaylistContextMenuModal", () => {
       pathname: "/(main)/library/playlist/[id]",
       params: { id: "pl-1" },
     });
+  });
+
+  it("shows edit action for playlist owner and navigates in edit mode", async () => {
+    const handleDismiss = jest.fn();
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(
+        <PlaylistContextMenuModal
+          visible={true}
+          onDismiss={handleDismiss}
+          playlist={{ ...mockPlaylist, owner: "admin" }}
+        />,
+      );
+    });
+
+    const editBtn = component.root.findByProps({
+      accessibilityLabel: "edit playlist",
+    });
+    renderer.act(() => {
+      editBtn.props.onPress();
+    });
+
+    expect(handleDismiss).toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/(main)/library/playlist/edit/[id]",
+      params: { id: "pl-1" },
+    });
+  });
+
+  it("hides edit action when user is not the playlist owner", async () => {
+    const handleDismiss = jest.fn();
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(
+        <PlaylistContextMenuModal
+          visible={true}
+          onDismiss={handleDismiss}
+          playlist={{ ...mockPlaylist, owner: "other_user" }}
+        />,
+      );
+    });
+
+    const editBtns = component.root.findAllByProps({
+      accessibilityLabel: "edit playlist",
+    });
+    expect(editBtns.length).toBe(0);
+  });
+
+  it("hides edit action when playlist is readOnly (smart playlist)", async () => {
+    const handleDismiss = jest.fn();
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(
+        <PlaylistContextMenuModal
+          visible={true}
+          onDismiss={handleDismiss}
+          playlist={{ ...mockPlaylist, owner: "admin", readOnly: true }}
+        />,
+      );
+    });
+
+    const editBtns = component.root.findAllByProps({
+      accessibilityLabel: "edit playlist",
+    });
+    expect(editBtns.length).toBe(0);
   });
 });

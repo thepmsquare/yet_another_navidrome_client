@@ -159,7 +159,9 @@ function createInitialSchema(db: SQLite.SQLiteDatabase): void {
       duration INTEGER,
       created TEXT,
       changed TEXT,
-      coverArt TEXT
+      coverArt TEXT,
+      readOnly INTEGER,
+      validUntil TEXT
     );
 
     CREATE INDEX IF NOT EXISTS idx_playlists_name ON playlists(name);
@@ -234,12 +236,34 @@ function createInitialSchema(db: SQLite.SQLiteDatabase): void {
 
 type SchemaMigration = (db: SQLite.SQLiteDatabase) => void;
 
+function addPlaylistReadOnlyColumn(db: SQLite.SQLiteDatabase): void {
+  const columns = db.getAllSync<{ name: string }>(
+    "PRAGMA table_info(playlists)",
+  );
+  if (!columns.some((col) => col.name === "readOnly")) {
+    db.execSync("ALTER TABLE playlists ADD COLUMN readOnly INTEGER;");
+  }
+}
+
+function addPlaylistValidUntilColumn(db: SQLite.SQLiteDatabase): void {
+  const columns = db.getAllSync<{ name: string }>(
+    "PRAGMA table_info(playlists)",
+  );
+  if (!columns.some((col) => col.name === "validUntil")) {
+    db.execSync("ALTER TABLE playlists ADD COLUMN validUntil TEXT;");
+  }
+}
+
 /**
  * ordered schema migrations. index + 1 is the `PRAGMA user_version` written
  * after the migration succeeds. never reorder or remove an entry; append new
  * ones so existing databases upgrade incrementally.
  */
-const SCHEMA_MIGRATIONS: SchemaMigration[] = [createInitialSchema];
+const SCHEMA_MIGRATIONS: SchemaMigration[] = [
+  createInitialSchema,
+  addPlaylistReadOnlyColumn,
+  addPlaylistValidUntilColumn,
+];
 
 /** current schema version, derived from the migration list. */
 export const SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -550,12 +574,13 @@ export function upsertPlaylistsBatch(playlists: Playlist[]): void {
   db.withTransactionSync(() => {
     const stmt = db.prepareSync(`
       INSERT OR REPLACE INTO playlists (
-        id, name, comment, owner, public, songCount, duration, created, changed, coverArt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, name, comment, owner, public, songCount, duration, created, changed, coverArt, readOnly, validUntil
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     try {
       for (const pl of playlists) {
+        const ro = pl.readOnly ?? pl.readonly;
         stmt.executeSync([
           pl.id,
           pl.name,
@@ -567,6 +592,8 @@ export function upsertPlaylistsBatch(playlists: Playlist[]): void {
           pl.created ?? null,
           pl.changed ?? null,
           pl.coverArt ?? null,
+          ro === true ? 1 : ro === false ? 0 : null,
+          pl.validUntil ?? null,
         ]);
       }
     } finally {
@@ -705,16 +732,31 @@ export function getStarredSongs(): Child[] {
   );
 }
 
+function mapPlaylistRow(row: any): Playlist {
+  return {
+    ...row,
+    public:
+      row.public === null || row.public === undefined
+        ? row.public
+        : Boolean(row.public),
+    readOnly:
+      row.readOnly === null || row.readOnly === undefined
+        ? row.readOnly
+        : Boolean(row.readOnly),
+  };
+}
+
 export function getAllPlaylists(): Playlist[] {
   const db = getDb();
-  return db.getAllSync<Playlist>(
-    "SELECT * FROM playlists ORDER BY name COLLATE NOCASE ASC",
-  );
+  return db
+    .getAllSync<any>("SELECT * FROM playlists ORDER BY name COLLATE NOCASE ASC")
+    .map(mapPlaylistRow);
 }
 
 export function getPlaylistById(id: string): Playlist | null {
   const db = getDb();
-  return db.getFirstSync<Playlist>("SELECT * FROM playlists WHERE id = ?", [id]);
+  const row = db.getFirstSync<any>("SELECT * FROM playlists WHERE id = ?", [id]);
+  return row ? mapPlaylistRow(row) : null;
 }
 
 export function getArtistById(id: string): ArtistID3 | null {
@@ -1650,7 +1692,7 @@ export function searchPlaylists(query: string, limit: number = 20): Playlist[] {
 
   queryParams.push(prefixPattern, substringPattern, limit);
 
-  return db.getAllSync<Playlist>(sql, queryParams);
+  return db.getAllSync<any>(sql, queryParams).map(mapPlaylistRow);
 }
 
 export interface PersistedPlayerSession {

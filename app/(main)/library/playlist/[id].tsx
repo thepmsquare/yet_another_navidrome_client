@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import {
   ActivityIndicator,
@@ -12,12 +12,17 @@ import {
 
 import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { SongRow } from "@/components/SongRow";
-import { getCoverArtBaseUrl, getPlaylist } from "@/services/api";
+import {
+  getCoverArtBaseUrl,
+  getPlaylist,
+  getStoredCredentials,
+} from "@/services/api";
 import { getAllSongCacheEntries, getPlaylistById } from "@/services/db";
 import { playPlaylist } from "@/services/player";
 import { subscribeSongCache } from "@/services/songCache";
 import { playlistDetailStyles } from "@/stylesheets";
 import { Child, Playlist, SongCacheRow, useAppTheme } from "@/types";
+import { isPlaylistReadOnly, isSmartPlaylist } from "@/utils/playlist";
 
 function formatDuration(seconds?: number): string {
   if (!seconds) return "";
@@ -37,6 +42,8 @@ export default function PlaylistDetailScreen() {
   const [songs, setSongs] = useState<Child[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [currentUsername, setCurrentUsername] = useState<string | null>(null);
+  const hasFocusedOnceRef = useRef(false);
   const [cacheEntries, setCacheEntries] = useState<Map<string, SongCacheRow>>(
     () => getAllSongCacheEntries(),
   );
@@ -47,7 +54,21 @@ export default function PlaylistDetailScreen() {
   useFocusEffect(
     useCallback(() => {
       setCacheEntries(getAllSongCacheEntries());
-    }, []),
+      if (!hasFocusedOnceRef.current) {
+        hasFocusedOnceRef.current = true;
+        return;
+      }
+      if (id) {
+        getPlaylist(id)
+          .then((fullPlaylist) => {
+            setPlaylist(fullPlaylist);
+            setSongs(fullPlaylist.entry ?? []);
+          })
+          .catch((err) => {
+            console.error("failed to refresh playlist on focus:", err);
+          });
+      }
+    }, [id]),
   );
 
   useEffect(() => {
@@ -82,6 +103,10 @@ export default function PlaylistDetailScreen() {
   }, [id]);
 
   useEffect(() => {
+    getStoredCredentials()
+      .then((creds) => setCurrentUsername(creds.username))
+      .catch(() => {});
+
     getCoverArtBaseUrl()
       .then((fn) => setGetArtUrl(() => fn))
       .catch((err) =>
@@ -103,6 +128,22 @@ export default function PlaylistDetailScreen() {
     }
   }, [id]);
 
+  const canEdit = Boolean(
+    playlist &&
+      currentUsername &&
+      !isPlaylistReadOnly(playlist) &&
+      (!playlist.owner || playlist.owner === currentUsername) &&
+      songs.length >= 2,
+  );
+
+  const handleOpenEdit = useCallback(() => {
+    if (!playlist || !canEdit) return;
+    router.push({
+      pathname: "/(main)/library/playlist/edit/[id]",
+      params: { id: playlist.id },
+    });
+  }, [canEdit, playlist, router]);
+
   const artUrl = playlist && getArtUrl ? getArtUrl(playlist.coverArt) : null;
 
   return (
@@ -113,6 +154,13 @@ export default function PlaylistDetailScreen() {
           accessibilityLabel="go back"
         />
         <Appbar.Content title="playlist" />
+        {canEdit && (
+          <Appbar.Action
+            icon="pencil"
+            onPress={handleOpenEdit}
+            accessibilityLabel="edit playlist"
+          />
+        )}
         <Appbar.Action
           icon="play"
           onPress={() => {
@@ -177,6 +225,7 @@ export default function PlaylistDetailScreen() {
                 ]}
               >
                 {[
+                  isSmartPlaylist(playlist) ? "smart playlist" : null,
                   playlist.owner ? `by ${playlist.owner}` : null,
                   playlist.songCount ? `${playlist.songCount} tracks` : null,
                   playlist.duration ? formatDuration(playlist.duration) : null,

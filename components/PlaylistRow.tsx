@@ -2,12 +2,13 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
-import { Avatar, IconButton, Text, TouchableRipple } from "react-native-paper";
+import { Avatar, Icon, IconButton, Text, TouchableRipple } from "react-native-paper";
 
 import { PlaylistContextMenuModal } from "@/components/PlaylistContextMenuModal";
 import { getCoverArtBaseUrl } from "@/services/api";
 import { Playlist, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
+import { isSmartPlaylist } from "@/utils/playlist";
 import { shape, spacing } from "@/utils/spacing";
 
 export interface PlaylistRowProps {
@@ -81,12 +82,15 @@ export function PlaylistRow({
     return getArtUrl(playlist.coverArt);
   }, [getArtUrl, playlist.coverArt]);
 
+  const smart = isSmartPlaylist(playlist);
+
   const subtitle = useMemo(() => {
     if (playlist.songCount === undefined || playlist.songCount === null) {
-      return null;
+      return smart ? "smart" : null;
     }
-    return `${playlist.songCount} ${playlist.songCount === 1 ? "track" : "tracks"}`;
-  }, [playlist.songCount]);
+    const trackText = `${playlist.songCount} ${playlist.songCount === 1 ? "track" : "tracks"}`;
+    return smart ? `smart • ${trackText}` : trackText;
+  }, [playlist.songCount, smart]);
 
   const a11yLabel = useMemo(() => {
     const name = playlist.name || "unknown playlist";
@@ -134,17 +138,26 @@ export function PlaylistRow({
               {playlist.name}
             </Text>
             {subtitle ? (
-              <Text
-                variant="bodySmall"
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                style={[
-                  styles.subtitleText,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                {subtitle}
-              </Text>
+              <View style={styles.subtitleRow}>
+                {smart && (
+                  <Icon
+                    source="creation"
+                    size={13}
+                    color={theme.colors.primary}
+                  />
+                )}
+                <Text
+                  variant="bodySmall"
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  style={[
+                    styles.subtitleText,
+                    { color: theme.colors.onSurfaceVariant },
+                  ]}
+                >
+                  {subtitle}
+                </Text>
+              </View>
             ) : null}
           </View>
 
@@ -206,8 +219,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.15,
     fontWeight: "500",
   },
-  subtitleText: {
+  subtitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     marginTop: 2,
+  },
+  subtitleText: {
+    flexShrink: 1,
   },
   moreButton: {
     margin: 0,

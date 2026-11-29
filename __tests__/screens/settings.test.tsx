@@ -2,6 +2,40 @@ import React from "react";
 import renderer from "react-test-renderer";
 import { Button, Switch, Text } from "react-native-paper";
 
+jest.mock("react-native-reanimated", () => {
+  const { View } = require("react-native");
+  return {
+    __esModule: true,
+    default: { View },
+    useSharedValue: (init: any) => ({ value: init }),
+    useAnimatedStyle: (fn: any) => fn(),
+    withTiming: (val: any) => val,
+    withSpring: (val: any) => val,
+    runOnJS: (fn: any) => fn,
+  };
+});
+
+jest.mock("react-native-gesture-handler", () => {
+  const React = require("react");
+  const { View } = require("react-native");
+  return {
+    GestureDetector: ({ children, gesture }: any) =>
+      React.createElement(View, { testID: "gesture-detector", gesture }, children),
+    Gesture: {
+      Pan: () => {
+        const panObj: any = {
+          enabled: () => panObj,
+          minDistance: () => panObj,
+          onStart: () => panObj,
+          onUpdate: () => panObj,
+          onFinalize: () => panObj,
+        };
+        return panObj;
+      },
+    },
+  };
+});
+
 import SettingsScreen from "@/app/(main)/settings";
 import * as api from "@/services/api";
 import * as db from "@/services/db";

@@ -3,7 +3,42 @@ import { Alert } from "react-native";
 import { IconButton } from "react-native-paper";
 import renderer, { act } from "react-test-renderer";
 
+jest.mock("react-native-reanimated", () => {
+  const { View } = require("react-native");
+  return {
+    __esModule: true,
+    default: { View },
+    useSharedValue: (init: any) => ({ value: init }),
+    useAnimatedStyle: (fn: any) => fn(),
+    withTiming: (val: any) => val,
+    withSpring: (val: any) => val,
+    runOnJS: (fn: any) => fn,
+  };
+});
+
+jest.mock("react-native-gesture-handler", () => {
+  const React = require("react");
+  const { View } = require("react-native");
+  return {
+    GestureDetector: ({ children, gesture }: any) =>
+      React.createElement(View, { testID: "gesture-detector", gesture }, children),
+    Gesture: {
+      Pan: () => {
+        const panObj: any = {
+          enabled: () => panObj,
+          minDistance: () => panObj,
+          onStart: () => panObj,
+          onUpdate: () => panObj,
+          onFinalize: () => panObj,
+        };
+        return panObj;
+      },
+    },
+  };
+});
+
 import QueueScreen from "@/app/queue";
+import { DraggableList } from "@/components/DraggableList";
 import { PlaybackQueueView } from "@/components/PlaybackQueueView";
 import { getCoverArtBaseUrl } from "@/services/api";
 import {
@@ -180,32 +215,27 @@ describe("PlaybackQueueView & QueueScreen", () => {
     expect(playTrackAtIndex).toHaveBeenCalledWith(0);
   });
 
-  it("should allow reordering upcoming tracks up and down", () => {
+  it("should allow reordering upcoming tracks via drag handle", () => {
     act(() => {
       tree = renderer.create(<PlaybackQueueView onBack={mockBack} />);
     });
 
     const root = tree!.root;
-    const moveDownButtons = root.findAll(
+    const dragHandles = root.findAll(
       (node: any) =>
-        node.type === IconButton &&
-        node.props?.accessibilityLabel === "move down",
+        typeof node.type === "string" &&
+        node.props?.accessibilityLabel === "drag to reorder",
     );
-    expect(moveDownButtons.length).toBe(2);
+    expect(dragHandles.length).toBe(2);
 
+    const draggableList = root.findByType(DraggableList);
     act(() => {
-      moveDownButtons[0].props.onPress();
+      draggableList.props.onReorder(0, 1);
     });
     expect(moveQueueItem).toHaveBeenCalledWith(2, 3);
 
-    const moveUpButtons = root.findAll(
-      (node: any) =>
-        node.type === IconButton && node.props?.accessibilityLabel === "move up",
-    );
-    expect(moveUpButtons.length).toBe(2);
-
     act(() => {
-      moveUpButtons[1].props.onPress();
+      draggableList.props.onReorder(1, 0);
     });
     expect(moveQueueItem).toHaveBeenCalledWith(3, 2);
   });
