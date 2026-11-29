@@ -32,7 +32,7 @@ export default function PlaylistEditScreen() {
   );
   const [originalSongs, setOriginalSongs] = useState<Child[]>([]);
   const [draftSongs, setDraftSongs] = useState<Child[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(() => Boolean(id));
   const [saving, setSaving] = useState<boolean>(false);
   const [currentUsername, setCurrentUsername] = useState<string | null>(null);
   const [cacheEntries] = useState<Map<string, SongCacheRow>>(() =>
@@ -68,8 +68,6 @@ export default function PlaylistEditScreen() {
         .finally(() => {
           setLoading(false);
         });
-    } else {
-      setLoading(false);
     }
   }, [id]);
 

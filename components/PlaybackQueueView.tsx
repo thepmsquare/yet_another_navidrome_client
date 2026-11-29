@@ -29,7 +29,7 @@ import {
   usePlayerState,
 } from "@/services/player";
 import { playbackQueueStyles } from "@/stylesheets";
-import { Child, useAppTheme } from "@/types";
+import { useAppTheme } from "@/types";
 import { spacing } from "@/utils/spacing";
 
 interface PlaybackQueueViewProps {

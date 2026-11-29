@@ -126,14 +126,14 @@ function DraggableRow<T>({
     .enabled(!disabled && count > 1)
     .minDistance(2)
     .onStart(() => {
-      activeIndex.value = index;
-      targetIndex.value = index;
-      dragY.value = 0;
+      activeIndex.set(index);
+      targetIndex.set(index);
+      dragY.set(0);
       runOnJS(triggerHapticSelection)();
     })
     .onUpdate((event) => {
       if (activeIndex.value !== index) return;
-      dragY.value = event.translationY;
+      dragY.set(event.translationY);
 
       const nextTarget = computeTargetIndex(
         index,
@@ -144,7 +144,7 @@ function DraggableRow<T>({
       );
 
       if (nextTarget !== targetIndex.value) {
-        targetIndex.value = nextTarget;
+        targetIndex.set(nextTarget);
         runOnJS(triggerHapticSelection)();
       }
     })
@@ -152,9 +152,9 @@ function DraggableRow<T>({
       if (activeIndex.value !== index) return;
       const from = activeIndex.value;
       const to = targetIndex.value;
-      activeIndex.value = -1;
-      targetIndex.value = -1;
-      dragY.value = 0;
+      activeIndex.set(-1);
+      targetIndex.set(-1);
+      dragY.set(0);
       if (from !== -1 && to !== -1 && from !== to) {
         runOnJS(onCommitReorder)(from, to);
       }
@@ -255,7 +255,7 @@ export function DraggableList<T>({
   useEffect(() => {
     // Trim stale heights when list shrinks
     if (itemHeights.value.length > data.length) {
-      itemHeights.value = itemHeights.value.slice(0, data.length);
+      itemHeights.set(itemHeights.value.slice(0, data.length));
     }
   }, [data.length, itemHeights]);
 
@@ -265,7 +265,7 @@ export function DraggableList<T>({
       if (current[index] === height) return;
       const next = [...current];
       next[index] = height;
-      itemHeights.value = next;
+      itemHeights.set(next);
     },
     [itemHeights],
   );
