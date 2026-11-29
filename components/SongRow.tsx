@@ -24,6 +24,7 @@ export interface SongRowProps {
   isActive?: boolean;
 
   initialCacheEntry?: SongCacheRow | null;
+  leftActions?: React.ReactNode;
   rightActions?: React.ReactNode;
   showMoreButton?: boolean;
   showDuration?: boolean;
@@ -47,6 +48,7 @@ export function SongRow({
   isActive: explicitIsActive,
 
   initialCacheEntry,
+  leftActions,
   rightActions,
   showMoreButton = true,
   showDuration = false,
@@ -148,6 +150,7 @@ export function SongRow({
         testID={testID ?? `song-row-${song.id}`}
       >
         <View style={styles.rowContent}>
+          {leftActions}
           {/* Left Element: Track Number or Cover Art */}
           {showTrackNumber ? (
             <View style={styles.trackNumberContainer}>

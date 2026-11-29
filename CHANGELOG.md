@@ -1,5 +1,16 @@
 # changelog
 
+## unreleased
+
+### user release notes
+
+- replace up/down reorder buttons with drag-and-drop handles in playback queue and settings home sections.
+
+### internal notes
+
+- add reusable DraggableList component using react-native-gesture-handler and react-native-reanimated.
+- add optional leftActions slot to SongRow and use it for left-aligned drag handles in PlaybackQueueSongRow.
+
 ## 2.43.1+92
 
 ### user release notes

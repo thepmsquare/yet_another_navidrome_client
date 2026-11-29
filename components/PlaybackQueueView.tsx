@@ -2,8 +2,8 @@ import { Image } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
-  FlatList,
   Pressable,
+  ScrollView,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,6 +16,7 @@ import {
   Text,
 } from "react-native-paper";
 
+import { DraggableList } from "@/components/DraggableList";
 import { PlaybackQueueSongRow } from "@/components/PlaybackQueueSongRow";
 import { getCoverArtBaseUrl } from "@/services/api";
 import {
@@ -251,31 +252,15 @@ export function PlaybackQueueView({
     );
   };
 
-  const renderUpNextItem = ({
-    item,
-    index,
-  }: {
-    item: { song: Child; originalIndex: number };
-    index: number;
-  }) => {
-    const { song, originalIndex } = item;
-    const isFirstUpcoming = index === 0;
-    const isLastUpcoming = index === upcomingSongs.length - 1;
-
-    return (
-      <PlaybackQueueSongRow
-        song={song}
-        queueIndex={index}
-        isFirstUpcoming={isFirstUpcoming}
-        isLastUpcoming={isLastUpcoming}
-        getArtUrl={getArtUrl}
-        onPress={() => handleTrackPress(originalIndex)}
-        onMoveUp={() => moveQueueItem(originalIndex, originalIndex - 1)}
-        onMoveDown={() => moveQueueItem(originalIndex, originalIndex + 1)}
-        onRemove={() => removeFromQueue(originalIndex)}
-      />
-    );
-  };
+  const handleReorderUpcoming = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      const fromItem = upcomingSongs[fromIndex];
+      const toItem = upcomingSongs[toIndex];
+      if (!fromItem || !toItem) return;
+      moveQueueItem(fromItem.originalIndex, toItem.originalIndex);
+    },
+    [upcomingSongs],
+  );
 
   const renderHeader = () => (
     <View>
@@ -385,17 +370,37 @@ export function PlaybackQueueView({
     >
       {wrapHeader ? wrapHeader(headerElement) : headerElement}
 
-      <FlatList
-        data={upcomingSongs}
-        keyExtractor={(item) => `upcoming-${item.song.id}-${item.originalIndex}`}
-        renderItem={renderUpNextItem}
-        ListHeaderComponent={renderHeader}
-        ListEmptyComponent={renderEmpty}
+      <ScrollView
         contentContainerStyle={[
           playbackQueueStyles.listContent,
           { paddingBottom: Math.max(spacing.xxl, insets.bottom + spacing.lg) },
         ]}
-      />
+        showsVerticalScrollIndicator={false}
+      >
+        {renderHeader()}
+        {upcomingSongs.length === 0 ? (
+          renderEmpty()
+        ) : (
+          <DraggableList
+            data={upcomingSongs}
+            keyExtractor={(item) =>
+              `upcoming-${item.song.id}-${item.originalIndex}`
+            }
+            estimatedItemHeight={64}
+            onReorder={handleReorderUpcoming}
+            renderItem={({ item, index, dragHandle }) => (
+              <PlaybackQueueSongRow
+                song={item.song}
+                queueIndex={index}
+                dragHandle={dragHandle}
+                getArtUrl={getArtUrl}
+                onPress={() => handleTrackPress(item.originalIndex)}
+                onRemove={() => removeFromQueue(item.originalIndex)}
+              />
+            )}
+          />
+        )}
+      </ScrollView>
     </Surface>
   );
 }

@@ -11,12 +11,9 @@ import { useAppTheme } from "@/types";
  * and component composition (the idiomatic React pattern for OOP extension).
  */
 export interface PlaybackQueueSongRowProps
-  extends Omit<SongRowProps, "rightActions" | "showMoreButton"> {
+  extends Omit<SongRowProps, "leftActions" | "rightActions" | "showMoreButton"> {
   queueIndex?: number;
-  isFirstUpcoming?: boolean;
-  isLastUpcoming?: boolean;
-  onMoveUp?: () => void;
-  onMoveDown?: () => void;
+  dragHandle?: React.ReactNode;
   onRemove?: () => void;
   isHistory?: boolean;
   onReplay?: () => void;
@@ -24,10 +21,7 @@ export interface PlaybackQueueSongRowProps
 
 export function PlaybackQueueSongRow({
   queueIndex,
-  isFirstUpcoming = false,
-  isLastUpcoming = false,
-  onMoveUp,
-  onMoveDown,
+  dragHandle,
   onRemove,
   isHistory = false,
   onReplay,
@@ -46,42 +40,14 @@ export function PlaybackQueueSongRow({
       onPress={onReplay}
     />
   ) : (
-    <View style={playbackQueueStyles.itemActions}>
-      <IconButton
-        icon="chevron-up"
-        size={20}
-        disabled={isFirstUpcoming}
-        iconColor={
-          isFirstUpcoming
-            ? theme.colors.surfaceDisabled
-            : theme.colors.onSurfaceVariant
-        }
-        accessibilityLabel="move up"
-        style={playbackQueueStyles.actionButton}
-        onPress={onMoveUp}
-      />
-      <IconButton
-        icon="chevron-down"
-        size={20}
-        disabled={isLastUpcoming}
-        iconColor={
-          isLastUpcoming
-            ? theme.colors.surfaceDisabled
-            : theme.colors.onSurfaceVariant
-        }
-        accessibilityLabel="move down"
-        style={playbackQueueStyles.actionButton}
-        onPress={onMoveDown}
-      />
-      <IconButton
-        icon="close"
-        size={20}
-        iconColor={theme.colors.error}
-        accessibilityLabel="remove track"
-        style={playbackQueueStyles.actionButton}
-        onPress={onRemove}
-      />
-    </View>
+    <IconButton
+      icon="close"
+      size={20}
+      iconColor={theme.colors.error}
+      accessibilityLabel="remove track"
+      style={playbackQueueStyles.actionButton}
+      onPress={onRemove}
+    />
   );
 
   return (
@@ -89,6 +55,7 @@ export function PlaybackQueueSongRow({
       {...songRowProps}
       showMoreButton={false}
       showDuration={true}
+      leftActions={isHistory ? undefined : dragHandle}
       rightActions={rightActions}
       style={[isHistory && playbackQueueStyles.historySection, style]}
     />

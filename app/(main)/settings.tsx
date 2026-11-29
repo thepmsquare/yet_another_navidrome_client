@@ -15,8 +15,9 @@ import {
   TextInput,
 } from "react-native-paper";
 
+import { ChangelogModal } from "@/components/ChangelogModal";
+import { DraggableList } from "@/components/DraggableList";
 import { exportBackupToFile } from "@/services/backup";
-import { logout } from "@/services/session";
 import {
   addServerUrl,
   getServerConnectionState,
@@ -25,13 +26,6 @@ import {
   saveServerUrls,
   switchActiveServerUrl,
 } from "@/services/connection";
-import {
-  getHomeSections,
-  HOME_SECTION_LABELS,
-  saveHomeSections,
-} from "@/services/homeSections";
-import type { ServerUrlItem } from "@/types/auth";
-import type { HomeSectionConfig } from "@/types";
 import {
   getAutoCacheCount,
   getAutoCacheEnabled,
@@ -48,7 +42,6 @@ import {
   setScrobbleMinDuration,
   setScrobbleMinPercent,
 } from "@/services/db";
-import { triggerHapticSelection } from "@/utils/haptics";
 import {
   FONT_FAMILY_OPTIONS,
   getFontFamily,
@@ -56,6 +49,15 @@ import {
   setFontFamily,
   subscribeFontFamily,
 } from "@/services/fontFamily";
+import {
+  getHomeSections,
+  HOME_SECTION_LABELS,
+  saveHomeSections,
+} from "@/services/homeSections";
+import {
+  checkLegacyOfflineCache,
+  deleteLegacyOfflineCache,
+} from "@/services/legacyCache";
 import {
   getLyricsMode,
   setLyricsMode,
@@ -66,20 +68,19 @@ import {
   updateKeepPlayingOnAppDismissed,
   usePlayerState,
 } from "@/services/player";
+import { logout } from "@/services/session";
+import { showSnackbar } from "@/services/snackbar";
 import {
   clearAllAutoCachedSongs,
   updateDownloadWifiOnlySetting,
 } from "@/services/songCache";
-import {
-  checkLegacyOfflineCache,
-  deleteLegacyOfflineCache,
-} from "@/services/legacyCache";
-import { ChangelogModal } from "@/components/ChangelogModal";
-import { showSnackbar } from "@/services/snackbar";
 import { settingsStyles } from "@/stylesheets";
+import type { HomeSectionConfig } from "@/types";
 import { FontFamilyKey, LyricsMode, useAppTheme } from "@/types";
+import type { ServerUrlItem } from "@/types/auth";
 import { useAudioOutputDevice } from "@/utils/audioOutput";
 import { APP_VERSION, APP_VERSION_CODE } from "@/utils/constants";
+import { triggerHapticSelection } from "@/utils/haptics";
 import { handleNetworkOrOfflineError } from "@/utils/network";
 import { spacing } from "@/utils/spacing";
 
@@ -141,9 +142,8 @@ export default function SettingsScreen() {
   const [scrobbleMinPercentText, setScrobbleMinPercentText] = useState(() =>
     String(getScrobbleMinPercent()),
   );
-  const [keepPlayingOnAppDismissed, setKeepPlayingOnAppDismissedState] = useState(() =>
-    getKeepPlayingOnAppDismissed(),
-  );
+  const [keepPlayingOnAppDismissed, setKeepPlayingOnAppDismissedState] =
+    useState(() => getKeepPlayingOnAppDismissed());
   const [hapticsEnabled, setHapticsEnabledState] = useState(() =>
     getHapticsEnabled(),
   );
@@ -341,19 +341,24 @@ export default function SettingsScreen() {
     triggerHapticSelection();
   }
 
-  async function handleMoveSection(index: number, direction: "up" | "down") {
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= homeSections.length) return;
+  async function handleReorderSection(fromIndex: number, toIndex: number) {
+    if (
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= homeSections.length ||
+      toIndex >= homeSections.length ||
+      fromIndex === toIndex
+    ) {
+      return;
+    }
 
     const copy = [...homeSections];
-    const [moved] = copy.splice(index, 1);
-    copy.splice(targetIndex, 0, moved);
+    const [moved] = copy.splice(fromIndex, 1);
+    copy.splice(toIndex, 0, moved);
 
     setHomeSections(copy);
     await saveHomeSections(copy);
-    triggerHapticSelection();
   }
-
 
   async function handleToggleAutoCache(nextValue: boolean) {
     if (nextValue) {
@@ -426,13 +431,9 @@ export default function SettingsScreen() {
               const res = await deleteLegacyOfflineCache();
               if (res.success) {
                 setLegacyCacheBytes(0);
-                showSnackbar(
-                  "legacy offline downloads removed successfully",
-                );
+                showSnackbar("legacy offline downloads removed successfully");
               } else {
-                showSnackbar(
-                  "failed to delete legacy offline downloads",
-                );
+                showSnackbar("failed to delete legacy offline downloads");
               }
             } catch (error: any) {
               showSnackbar(
@@ -548,7 +549,9 @@ export default function SettingsScreen() {
       }
     } catch (error: any) {
       showSnackbar(
-        error?.message ? error.message.toLowerCase() : "failed to export backup",
+        error?.message
+          ? error.message.toLowerCase()
+          : "failed to export backup",
       );
     } finally {
       setExporting(false);
@@ -891,7 +894,9 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1, paddingRight: spacing.sm }}>
-              <Text variant="titleMedium">automatically make available offline</Text>
+              <Text variant="titleMedium">
+                automatically make available offline
+              </Text>
               <Text
                 variant="bodyMedium"
                 style={{ color: theme.colors.onSurfaceVariant }}
@@ -914,7 +919,8 @@ export default function SettingsScreen() {
                 : theme.colors.outline,
             }}
           >
-            used: {formatSize(autoCacheUsageBytes)} / {formatSize(parsedLimitBytes)}
+            used: {formatSize(autoCacheUsageBytes)} /{" "}
+            {formatSize(parsedLimitBytes)}
           </Text>
 
           <TextInput
@@ -979,7 +985,9 @@ export default function SettingsScreen() {
                   variant="bodyMedium"
                   style={{ color: theme.colors.onSurfaceVariant }}
                 >
-                  {formatSize(legacyCacheBytes)} of downloaded music from the previous version of the app. these downloads cannot be played in this version.
+                  {formatSize(legacyCacheBytes)} of downloaded music from the
+                  previous version of the app. these downloads cannot be played
+                  in this version.
                 </Text>
               </View>
             </View>
@@ -1037,7 +1045,6 @@ export default function SettingsScreen() {
           >
             view pending scrobbles
           </Button>
-
         </Surface>
 
         <Surface
@@ -1066,7 +1073,8 @@ export default function SettingsScreen() {
                 variant="bodySmall"
                 style={{ color: theme.colors.outline, marginTop: spacing.xs }}
               >
-                keep audio playing when the app is swiped away from the app switcher
+                keep audio playing when the app is swiped away from the app
+                switcher
               </Text>
             </View>
             <Switch
@@ -1159,60 +1167,50 @@ export default function SettingsScreen() {
             customize order and visibility of sections on the home screen
           </Text>
 
-          {homeSections.map((section, index) => {
-            const label = HOME_SECTION_LABELS[section.id] ?? section.id;
-            return (
-              <View
-                key={section.id}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  paddingVertical: 2,
-                }}
-              >
+          <DraggableList
+            data={homeSections}
+            keyExtractor={(section) => section.id}
+            estimatedItemHeight={48}
+            onReorder={handleReorderSection}
+            renderItem={({ item: section, dragHandle }) => {
+              const label = HOME_SECTION_LABELS[section.id] ?? section.id;
+              return (
                 <View
                   style={{
-                    flex: 1,
                     flexDirection: "row",
                     alignItems: "center",
-                    gap: spacing.sm,
+                    justifyContent: "space-between",
+                    paddingVertical: 2,
                   }}
                 >
+                  <View
+                    style={{
+                      flex: 1,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: spacing.sm,
+                    }}
+                  >
+                    {dragHandle}
+                    <Text
+                      variant="bodyMedium"
+                      style={{
+                        opacity: section.visible ? 1 : 0.5,
+                      }}
+                    >
+                      {label}
+                    </Text>
+                  </View>
                   <Switch
                     value={section.visible}
                     onValueChange={() =>
                       handleToggleSectionVisibility(section.id)
                     }
                   />
-                  <Text
-                    variant="bodyMedium"
-                    style={{
-                      opacity: section.visible ? 1 : 0.5,
-                    }}
-                  >
-                    {label}
-                  </Text>
                 </View>
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <IconButton
-                    icon="arrow-up"
-                    size={18}
-                    disabled={index === 0}
-                    onPress={() => handleMoveSection(index, "up")}
-                    accessibilityLabel="move up"
-                  />
-                  <IconButton
-                    icon="arrow-down"
-                    size={18}
-                    disabled={index === homeSections.length - 1}
-                    onPress={() => handleMoveSection(index, "down")}
-                    accessibilityLabel="move down"
-                  />
-                </View>
-              </View>
-            );
-          })}
+              );
+            }}
+          />
         </Surface>
 
         <Surface
@@ -1267,7 +1265,9 @@ export default function SettingsScreen() {
                   variant="bodyMedium"
                   style={{ color: theme.colors.onSurfaceVariant }}
                 >
-                  {"uses server lyrics, and looks online when they're missing or not synced."}
+                  {
+                    "uses server lyrics, and looks online when they're missing or not synced."
+                  }
                 </Text>
               </View>
               <RadioButton.Android value="file_first" />
@@ -1301,7 +1301,9 @@ export default function SettingsScreen() {
             variant="bodySmall"
             style={{ color: theme.colors.outline, marginTop: spacing.xs }}
           >
-            {"online lookups send the track's title, artist, album and duration to lrclib.net."}
+            {
+              "online lookups send the track's title, artist, album and duration to lrclib.net."
+            }
           </Text>
         </Surface>
 
