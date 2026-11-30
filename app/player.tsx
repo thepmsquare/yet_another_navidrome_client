@@ -781,11 +781,6 @@ export function PlayerContent({
             />
             <Appbar.Content title="now playing" />
             <Appbar.Action
-              icon="playlist-plus"
-              accessibilityLabel="add to playlist"
-              onPress={() => setAddToPlaylistVisible(true)}
-            />
-            <Appbar.Action
               icon="playlist-music"
               accessibilityLabel="view queue"
               onPress={openQueue}
@@ -1043,6 +1038,24 @@ export function PlayerContent({
               </Button>
             )}
           </Menu>
+
+          {/* Add to Playlist Chip */}
+          <Chip
+            mode="flat"
+            icon="playlist-plus"
+            accessibilityLabel="add to playlist"
+            style={[
+              playerStyles.controlChip,
+              { backgroundColor: theme.colors.surfaceContainerHighest },
+            ]}
+            textStyle={{
+              color: theme.colors.onSurfaceVariant,
+              fontSize: 12,
+            }}
+            onPress={() => setAddToPlaylistVisible(true)}
+          >
+            add to playlist
+          </Chip>
 
           {/* Sleep Timer Chip */}
           <Chip
