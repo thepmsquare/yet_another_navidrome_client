@@ -781,7 +781,7 @@ export function PlayerContent({
             />
             <Appbar.Content title="now playing" />
             <Appbar.Action
-              icon="playlist-check"
+              icon="playlist-plus"
               accessibilityLabel="add to playlist"
               onPress={() => setAddToPlaylistVisible(true)}
             />

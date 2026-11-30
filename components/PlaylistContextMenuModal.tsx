@@ -262,7 +262,7 @@ export function PlaylistContextMenuModal({
         >
           <View style={styles.menuItemRow}>
             <IconButton
-              icon="playlist-plus"
+              icon="music-note-plus"
               size={24}
               iconColor={theme.colors.onSurface}
               style={styles.menuIcon}

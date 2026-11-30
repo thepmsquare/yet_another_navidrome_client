@@ -285,7 +285,7 @@ export function SongContextMenuModal({
         >
           <View style={styles.menuItemRow}>
             <IconButton
-              icon="playlist-plus"
+              icon="music-note-plus"
               size={24}
               iconColor={theme.colors.onSurface}
               style={styles.menuIcon}
@@ -307,7 +307,7 @@ export function SongContextMenuModal({
         >
           <View style={styles.menuItemRow}>
             <IconButton
-              icon="playlist-check"
+              icon="playlist-plus"
               size={24}
               iconColor={theme.colors.onSurface}
               style={styles.menuIcon}
