@@ -152,6 +152,10 @@ jest.mock("@/components/SongSaveButton", () => ({
   SongSaveButton: "SongSaveButton",
 }));
 
+jest.mock("@/components/AddToPlaylistModal", () => ({
+  AddToPlaylistModal: "AddToPlaylistModal",
+}));
+
 jest.mock("@/components/PlayerSeekBar", () => {
   const React = require("react");
   const { View } = require("react-native");

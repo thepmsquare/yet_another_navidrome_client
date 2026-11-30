@@ -7,7 +7,7 @@
 - ui refinements for reordering items in playback queue and home sections.
 - add smart playlist indicator.
 - add edit option in playlist menu.
-- add "add to playlist" checklist in song options menu.
+- add "add to playlist" checklist in song options menu and music player.
 - add edit playlist screen (wip) with support for:
   - reordering tracks.
   - adding tracks.
@@ -18,7 +18,7 @@
 - add optional leftActions slot to SongRow and use it for left-aligned drag handles in PlaybackQueueSongRow.
 - add updatePlaylist and computePlaylistReorderUpdate in services/api.ts with dedicated playlist edit screen.
 - persist OpenSubsonic readOnly/readonly and validUntil playlist fields in sqlite and guard smart playlists from editing.
-- add addSongToPlaylists batched helper in services/api.ts and AddToPlaylistModal wired into SongContextMenuModal.
+- add addSongToPlaylists batched helper in services/api.ts and AddToPlaylistModal wired into SongContextMenuModal and PlayerContent.
 - add AddSongsToPlaylistModal with search/sort/checklist, extended FAB cleared above MiniPlayer, unsaved-changes dialog, and dirty-state save guard in PlaylistEditScreen.
 
 ## 2.43.1+92

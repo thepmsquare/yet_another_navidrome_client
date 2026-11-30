@@ -34,6 +34,7 @@ import {
 } from "react-native-paper";
 
 // Import the new component
+import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
 import { LyricsSheetModal } from "@/components/LyricsSheetModal";
 import { ModalArtViewer } from "@/components/ModalArtViewer";
 import { PlaybackQueueView } from "@/components/PlaybackQueueView";
@@ -104,6 +105,7 @@ export function PlayerContent({
   const [viewMode, setViewMode] = useState<"player" | "queue">("player");
   const [isQueueMounted, setIsQueueMounted] = useState(false);
   const [sleepTimerModalVisible, setSleepTimerModalVisible] = useState(false);
+  const [addToPlaylistVisible, setAddToPlaylistVisible] = useState(false);
   const [ratingMenuVisible, setRatingMenuVisible] = useState(false);
   const [speedMenuVisible, setSpeedMenuVisible] = useState(false);
   const [snackbarVisible, setSnackbarVisible] = useState(false);
@@ -779,6 +781,11 @@ export function PlayerContent({
             />
             <Appbar.Content title="now playing" />
             <Appbar.Action
+              icon="playlist-check"
+              accessibilityLabel="add to playlist"
+              onPress={() => setAddToPlaylistVisible(true)}
+            />
+            <Appbar.Action
               icon="playlist-music"
               accessibilityLabel="view queue"
               onPress={openQueue}
@@ -1377,6 +1384,12 @@ export function PlayerContent({
           />
         )}
       </Animated.View>
+
+      <AddToPlaylistModal
+        visible={addToPlaylistVisible}
+        onDismiss={() => setAddToPlaylistVisible(false)}
+        song={currentTrack}
+      />
 
       <SleepTimerModal
         visible={sleepTimerModalVisible}
