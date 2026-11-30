@@ -474,3 +474,8 @@ export interface UpdatePlaylistParams {
   songIdToAdd?: string[];
   songIndexToRemove?: number[];
 }
+
+export interface AddSongToPlaylistsResult {
+  succeeded: string[];
+  failed: { playlistId: string; error: unknown }[];
+}

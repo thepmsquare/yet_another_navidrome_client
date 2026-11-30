@@ -24,6 +24,7 @@ import {
   playNext,
   updateTrackStarredState,
 } from "@/services/player";
+import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
 import { SongCacheButton } from "@/components/SongCacheButton";
 import { Child, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
@@ -57,6 +58,7 @@ export function SongContextMenuModal({
   const router = useRouter();
 
   const [overrideStarred, setOverrideStarred] = useState<boolean | null>(null);
+  const [addToPlaylistVisible, setAddToPlaylistVisible] = useState(false);
   const isStarred =
     overrideStarred !== null ? overrideStarred : Boolean(song?.starred);
 
@@ -116,6 +118,17 @@ export function SongContextMenuModal({
       await addToQueue(song);
     }
   }, [song, onDismiss, onAddToQueue]);
+
+  const handleOpenAddToPlaylist = useCallback(() => {
+    if (!song) return;
+    triggerHapticSelection();
+    setAddToPlaylistVisible(true);
+  }, [song]);
+
+  const handleCloseAddToPlaylist = useCallback(() => {
+    setAddToPlaylistVisible(false);
+    onDismiss();
+  }, [onDismiss]);
 
   const handleGoToArtist = useCallback(() => {
     if (!resolvedArtistId) return;
@@ -177,9 +190,10 @@ export function SongContextMenuModal({
       : (song.artist ?? song.album ?? "");
 
   return (
+    <>
     <Portal>
       <Modal
-        visible={visible}
+        visible={visible && !addToPlaylistVisible}
         onDismiss={onDismiss}
         style={styles.modalRoot}
         contentContainerStyle={[
@@ -285,6 +299,28 @@ export function SongContextMenuModal({
           </View>
         </TouchableRipple>
 
+        <TouchableRipple
+          onPress={handleOpenAddToPlaylist}
+          accessibilityRole="button"
+          accessibilityLabel="add to playlist"
+          style={styles.menuItem}
+        >
+          <View style={styles.menuItemRow}>
+            <IconButton
+              icon="playlist-check"
+              size={24}
+              iconColor={theme.colors.onSurface}
+              style={styles.menuIcon}
+            />
+            <Text
+              variant="bodyLarge"
+              style={[styles.menuLabel, { color: theme.colors.onSurface }]}
+            >
+              add to playlist
+            </Text>
+          </View>
+        </TouchableRipple>
+
         {resolvedArtistId ? (
           <TouchableRipple
             onPress={handleGoToArtist}
@@ -374,6 +410,12 @@ export function SongContextMenuModal({
         />
       </Modal>
     </Portal>
+    <AddToPlaylistModal
+      visible={addToPlaylistVisible}
+      onDismiss={handleCloseAddToPlaylist}
+      song={song}
+    />
+    </>
   );
 }
 

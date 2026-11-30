@@ -1,4 +1,5 @@
 import {
+  addSongToPlaylists,
   client_app_sync,
   computePlaylistReorderUpdate,
   getCoverArtBaseUrl,
@@ -1541,6 +1542,50 @@ describe("api service", () => {
       await expect(
         updatePlaylist({ playlistId: "pl-1", public: false }),
       ).rejects.toThrow("failed to parse updatePlaylist response");
+    });
+  });
+
+  describe("addSongToPlaylists", () => {
+    it("should throw error if songId is missing", async () => {
+      await expect(addSongToPlaylists("", ["pl-1"])).rejects.toThrow(
+        "songId is required",
+      );
+    });
+
+    it("should deduplicate playlistIds, fetch credentials once, and report partial failures", async () => {
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            "subsonic-response": { status: "ok", version: "1.16.1" },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 500,
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            "subsonic-response": { status: "ok", version: "1.16.1" },
+          }),
+        });
+
+      const result = await addSongToPlaylists(
+        "song-9",
+        ["pl-1", "pl-2", "pl-1", "pl-3"],
+        2,
+      );
+
+      const serverUrlReads = (
+        SecureStore.getItemAsync as jest.Mock
+      ).mock.calls.filter(([key]) => key === "serverUrl");
+      expect(serverUrlReads).toHaveLength(1);
+      expect(global.fetch).toHaveBeenCalledTimes(3);
+      expect(result.succeeded).toEqual(["pl-1", "pl-3"]);
+      expect(result.failed).toHaveLength(1);
+      expect(result.failed[0].playlistId).toBe("pl-2");
     });
   });
 });

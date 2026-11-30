@@ -13,6 +13,7 @@ import {
   upsertSongsBatch,
 } from "@/services/db";
 import {
+  AddSongToPlaylistsResult,
   AlbumID3,
   AlbumList2Type,
   AlbumWithSongsID3,
@@ -805,6 +806,78 @@ export async function updatePlaylist(
   }
 
   return true;
+}
+
+export async function addSongToPlaylists(
+  songId: string,
+  playlistIds: string[],
+  concurrency: number = 3,
+): Promise<AddSongToPlaylistsResult> {
+  if (!songId || typeof songId !== "string" || songId.trim() === "") {
+    throw new Error("songId is required");
+  }
+  const uniqueIds = Array.from(
+    new Set(playlistIds.filter((id) => typeof id === "string" && id.trim() !== "")),
+  );
+  if (uniqueIds.length === 0) {
+    return { succeeded: [], failed: [] };
+  }
+
+  const creds = await getStoredCredentials();
+  const restBase = getRestBaseUrl(creds.serverUrl);
+  const batchSize = Math.max(1, Math.floor(concurrency));
+
+  const succeeded: string[] = [];
+  const failed: { playlistId: string; error: unknown }[] = [];
+
+  for (let i = 0; i < uniqueIds.length; i += batchSize) {
+    const chunk = uniqueIds.slice(i, i + batchSize);
+    const settled = await Promise.allSettled(
+      chunk.map(async (playlistId) => {
+        const authQuery = await buildAuthParams(creds);
+        const bodyParams = new URLSearchParams();
+        bodyParams.append("playlistId", playlistId);
+        bodyParams.append("songIdToAdd", songId);
+
+        const url = `${restBase}/updatePlaylist.view?${authQuery}`;
+        const response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: bodyParams.toString(),
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            `updatePlaylist request failed with status ${response.status}`,
+          );
+        }
+
+        const data = await response.json();
+        const parsed = subsonicResponseWrapperSchema.safeParse(data);
+        if (!parsed.success) {
+          throw new Error("failed to parse updatePlaylist response");
+        }
+
+        const res = parsed.data["subsonic-response"];
+        if (res.status !== "ok") {
+          throw new Error(res.error?.message || "updatePlaylist failed");
+        }
+      }),
+    );
+
+    settled.forEach((outcome, idx) => {
+      const playlistId = chunk[idx];
+      if (outcome.status === "fulfilled") {
+        succeeded.push(playlistId);
+      } else {
+        failed.push({ playlistId, error: outcome.reason });
+      }
+    });
+  }
+
+  return { succeeded, failed };
 }
 
 export async function setRating(params: SetRatingParams): Promise<boolean>;

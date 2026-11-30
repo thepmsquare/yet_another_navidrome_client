@@ -7,6 +7,7 @@
 - ui refinements for reordering items in playback queue and home sections.
 - add smart playlist indicator.
 - add edit option in playlist menu.
+- add "add to playlist" checklist in song options menu.
 - add edit playlist screen (wip) with support for:
   - reordering tracks.
 
@@ -16,6 +17,7 @@
 - add optional leftActions slot to SongRow and use it for left-aligned drag handles in PlaybackQueueSongRow.
 - add updatePlaylist and computePlaylistReorderUpdate in services/api.ts with dedicated playlist edit screen.
 - persist OpenSubsonic readOnly/readonly and validUntil playlist fields in sqlite and guard smart playlists from editing.
+- add addSongToPlaylists batched helper in services/api.ts and AddToPlaylistModal wired into SongContextMenuModal.
 
 ## 2.43.1+92
 
