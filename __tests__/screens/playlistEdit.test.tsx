@@ -1,4 +1,3 @@
-import React from "react";
 import renderer from "react-test-renderer";
 
 jest.mock("react-native-reanimated", () => {
@@ -19,7 +18,11 @@ jest.mock("react-native-gesture-handler", () => {
   const { View } = require("react-native");
   return {
     GestureDetector: ({ children, gesture }: any) =>
-      React.createElement(View, { testID: "gesture-detector", gesture }, children),
+      React.createElement(
+        View,
+        { testID: "gesture-detector", gesture },
+        children,
+      ),
     Gesture: {
       Pan: () => {
         const panObj: any = {
@@ -53,8 +56,19 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({
     back: mockBack,
   }),
+  useNavigation: () => ({
+    addListener: jest.fn(() => () => {}),
+  }),
   useLocalSearchParams: () => ({ id: "playlist-1" }),
 }));
+
+jest.mock("react-native-paper", () => {
+  const actual = jest.requireActual("react-native-paper");
+  return {
+    ...actual,
+    Portal: ({ children }: any) => children,
+  };
+});
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -82,6 +96,12 @@ jest.mock("@/services/api", () => {
 jest.mock("@/services/db", () => ({
   getPlaylistById: jest.fn(),
   getAllSongCacheEntries: jest.fn(() => new Map()),
+  getAllSongs: jest.fn(() => []),
+  searchSongs: jest.fn(() => []),
+}));
+
+jest.mock("@/components/AddSongsToPlaylistModal", () => ({
+  AddSongsToPlaylistModal: "AddSongsToPlaylistModal",
 }));
 
 jest.mock("@/services/player", () => ({
@@ -129,8 +149,8 @@ const mockSongs: Child[] = [
 describe("PlaylistEditScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (getCoverArtBaseUrl as jest.Mock).mockResolvedValue(
-      (id?: string | null) => (id ? `https://art/${id}` : null),
+    (getCoverArtBaseUrl as jest.Mock).mockResolvedValue((id?: string | null) =>
+      id ? `https://art/${id}` : null,
     );
     (getStoredCredentials as jest.Mock).mockResolvedValue({
       username: "admin",
@@ -165,8 +185,9 @@ describe("PlaylistEditScreen", () => {
 
     const texts = component.root.findAllByType(Text);
     expect(
-      texts.some((t: any) =>
-        t.props.children === "only the playlist owner can edit this playlist",
+      texts.some(
+        (t: any) =>
+          t.props.children === "only the playlist owner can edit this playlist",
       ),
     ).toBe(true);
 
@@ -175,7 +196,7 @@ describe("PlaylistEditScreen", () => {
     });
   });
 
-  it("cancels draft reorder and navigates back without calling updatePlaylist", async () => {
+  it("prompts on cancel with unsaved changes and discards without calling updatePlaylist", async () => {
     let component: any;
     await renderer.act(async () => {
       component = renderer.create(<PlaylistEditScreen />);
@@ -186,13 +207,27 @@ describe("PlaylistEditScreen", () => {
       draggableList.props.onReorder(0, 1);
     });
 
-    const { Appbar } = require("react-native-paper");
+    const { Appbar, Dialog } = require("react-native-paper");
     const cancelAction = component.root
       .findAllByType(Appbar.Action)
       .find((a: any) => a.props.accessibilityLabel === "cancel edit");
 
     renderer.act(() => {
       cancelAction.props.onPress();
+    });
+
+    const dialog = component.root.findByType(Dialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(mockBack).not.toHaveBeenCalled();
+
+    const discardBtn = component.root.findAll(
+      (node: any) =>
+        typeof node.props?.onPress === "function" &&
+        node.props?.accessibilityLabel === "discard changes",
+    )[0];
+
+    renderer.act(() => {
+      discardBtn.props.onPress();
     });
 
     expect(updatePlaylist).not.toHaveBeenCalled();
@@ -209,15 +244,21 @@ describe("PlaylistEditScreen", () => {
       component = renderer.create(<PlaylistEditScreen />);
     });
 
+    const { Appbar } = require("react-native-paper");
+    const initialSaveAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "save changes");
+    expect(initialSaveAction.props.disabled).toBe(true);
+
     const draggableList = component.root.findByType(DraggableList);
     renderer.act(() => {
       draggableList.props.onReorder(0, 1);
     });
 
-    const { Appbar } = require("react-native-paper");
     const saveAction = component.root
       .findAllByType(Appbar.Action)
       .find((a: any) => a.props.accessibilityLabel === "save changes");
+    expect(saveAction.props.disabled).toBe(false);
 
     await renderer.act(async () => {
       await saveAction.props.onPress();
@@ -258,7 +299,9 @@ describe("PlaylistEditScreen", () => {
       await saveAction.props.onPress();
     });
 
-    expect(showSnackbar).toHaveBeenCalledWith("failed to update playlist order");
+    expect(showSnackbar).toHaveBeenCalledWith(
+      "failed to update playlist order",
+    );
     expect(mockBack).not.toHaveBeenCalled();
 
     renderer.act(() => {
@@ -295,6 +338,113 @@ describe("PlaylistEditScreen", () => {
           t.props.children === "smart or read-only playlists cannot be edited",
       ),
     ).toBe(true);
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("appends songs from AddSongsToPlaylistModal and saves via updatePlaylist", async () => {
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistEditScreen />);
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const addSongsAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "add songs");
+    expect(addSongsAction).toBeDefined();
+
+    renderer.act(() => {
+      addSongsAction.props.onPress();
+    });
+
+    const pickerModal = component.root.findByType(
+      "AddSongsToPlaylistModal" as any,
+    );
+    expect(pickerModal.props.visible).toBe(true);
+
+    renderer.act(() => {
+      pickerModal.props.onAddSongs([
+        { id: "song-99", title: "new track", artist: "artist" },
+      ]);
+    });
+
+    const saveAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "save changes");
+
+    await renderer.act(async () => {
+      await saveAction.props.onPress();
+    });
+
+    expect(updatePlaylist).toHaveBeenCalledWith({
+      playlistId: "playlist-1",
+      songIndexToRemove: [],
+      songIdToAdd: ["song-99"],
+    });
+    expect(mockBack).toHaveBeenCalled();
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("opens AddSongsToPlaylistModal from the extended FAB and saves from unsaved dialog", async () => {
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistEditScreen />);
+    });
+
+    const fab = component.root.findAll(
+      (node: any) =>
+        typeof node.props?.onPress === "function" &&
+        node.props?.accessibilityLabel === "add songs floating button",
+    )[0];
+    expect(fab).toBeDefined();
+
+    renderer.act(() => {
+      fab.props.onPress();
+    });
+
+    const pickerModal = component.root.findByType(
+      "AddSongsToPlaylistModal" as any,
+    );
+    expect(pickerModal.props.visible).toBe(true);
+
+    renderer.act(() => {
+      pickerModal.props.onAddSongs([
+        { id: "song-99", title: "new track", artist: "artist" },
+      ]);
+      pickerModal.props.onDismiss();
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const cancelAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "cancel edit");
+
+    renderer.act(() => {
+      cancelAction.props.onPress();
+    });
+
+    const saveFromDialogBtn = component.root.findAll(
+      (node: any) =>
+        typeof node.props?.onPress === "function" &&
+        node.props?.accessibilityLabel === "save from dialog",
+    )[0];
+
+    await renderer.act(async () => {
+      await saveFromDialogBtn.props.onPress();
+    });
+
+    expect(updatePlaylist).toHaveBeenCalledWith({
+      playlistId: "playlist-1",
+      songIndexToRemove: [],
+      songIdToAdd: ["song-99"],
+    });
+    expect(mockBack).toHaveBeenCalled();
 
     renderer.act(() => {
       component.unmount();

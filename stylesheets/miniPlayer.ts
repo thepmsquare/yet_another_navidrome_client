@@ -2,6 +2,13 @@ import { StyleSheet } from "react-native";
 
 import { spacing } from "@/utils/spacing";
 
+/**
+ * MiniPlayer styling.
+ * Note: screens with floating bottom-right controls (e.g. the extended FAB in
+ * `app/(main)/library/playlist/edit/[id].tsx`) offset their `bottom` position
+ * using `miniPlayerHeight` from `PlayerOverlayContext` (which is measured from
+ * this container), so changes to height/padding/radii here affect overlay clearance.
+ */
 export const miniPlayerStyles = StyleSheet.create({
   container: {
     borderTopLeftRadius: 16,

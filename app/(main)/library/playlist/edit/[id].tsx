@@ -1,15 +1,22 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
 import {
   ActivityIndicator,
   Appbar,
+  Button,
+  Dialog,
+  FAB,
+  Portal,
   Surface,
   Text,
 } from "react-native-paper";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AddSongsToPlaylistModal } from "@/components/AddSongsToPlaylistModal";
 import { DraggableList } from "@/components/DraggableList";
 import { SongRow } from "@/components/SongRow";
+import { usePlayerOverlay } from "@/contexts/PlayerOverlayContext";
 import {
   computePlaylistReorderUpdate,
   getCoverArtBaseUrl,
@@ -18,14 +25,25 @@ import {
   updatePlaylist,
 } from "@/services/api";
 import { getAllSongCacheEntries, getPlaylistById } from "@/services/db";
+import { usePlayerState } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
 import { playlistDetailStyles } from "@/stylesheets";
-import { Child, Playlist, SongCacheRow } from "@/types";
+import { Child, Playlist, SongCacheRow, useAppTheme } from "@/types";
 import { isPlaylistReadOnly } from "@/utils/playlist";
+import { spacing } from "@/utils/spacing";
 
 export default function PlaylistEditScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { currentTrack } = usePlayerState();
+  const { miniPlayerHeight } = usePlayerOverlay();
   const { id } = useLocalSearchParams<{ id: string }>();
+
+  // Keep the FAB and list bottom padding clear of the MiniPlayer overlay
+  // (measured from `stylesheets/miniPlayer.ts` via `PlayerOverlayContext`).
+  const miniPlayerOffset = currentTrack ? miniPlayerHeight : 0;
 
   const [playlist, setPlaylist] = useState<Playlist | null>(() =>
     id ? getPlaylistById(id) : null,
@@ -34,6 +52,9 @@ export default function PlaylistEditScreen() {
   const [draftSongs, setDraftSongs] = useState<Child[]>([]);
   const [loading, setLoading] = useState<boolean>(() => Boolean(id));
   const [saving, setSaving] = useState<boolean>(false);
+  const [addSongsVisible, setAddSongsVisible] = useState<boolean>(false);
+  const [discardDialogVisible, setDiscardDialogVisible] = useState<boolean>(false);
+  const allowExitRef = useRef(false);
   const [currentUsername, setCurrentUsername] = useState<string | null>(null);
   const [cacheEntries] = useState<Map<string, SongCacheRow>>(() =>
     getAllSongCacheEntries(),
@@ -101,10 +122,51 @@ export default function PlaylistEditScreen() {
     [],
   );
 
+  const hasUnsavedChanges = useMemo(
+    () =>
+      computePlaylistReorderUpdate(
+        originalSongs.map((s) => s.id),
+        draftSongs.map((s) => s.id),
+      ) !== null,
+    [draftSongs, originalSongs],
+  );
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener("beforeRemove", (e: any) => {
+      if (allowExitRef.current || !hasUnsavedChanges || saving) {
+        return;
+      }
+      e.preventDefault();
+      setDiscardDialogVisible(true);
+    });
+    return unsubscribe;
+  }, [hasUnsavedChanges, navigation, saving]);
+
   const handleCancel = useCallback(() => {
     if (saving) return;
+    if (hasUnsavedChanges) {
+      setDiscardDialogVisible(true);
+      return;
+    }
+    allowExitRef.current = true;
     router.back();
-  }, [router, saving]);
+  }, [hasUnsavedChanges, router, saving]);
+
+  const handleDiscardChanges = useCallback(() => {
+    setDiscardDialogVisible(false);
+    allowExitRef.current = true;
+    router.back();
+  }, [router]);
+
+  const existingSongIds = useMemo(
+    () => new Set(draftSongs.map((s) => s.id)),
+    [draftSongs],
+  );
+
+  const handleAddSongs = useCallback((added: Child[]) => {
+    if (added.length === 0) return;
+    setDraftSongs((prev) => [...prev, ...added]);
+  }, []);
 
   const handleSave = useCallback(async () => {
     if (!playlist || !canEdit || saving) return;
@@ -115,6 +177,7 @@ export default function PlaylistEditScreen() {
     );
 
     if (!diff) {
+      allowExitRef.current = true;
       router.back();
       return;
     }
@@ -126,6 +189,7 @@ export default function PlaylistEditScreen() {
         songIndexToRemove: diff.songIndexToRemove,
         songIdToAdd: diff.songIdToAdd,
       });
+      allowExitRef.current = true;
       router.back();
     } catch (err) {
       console.error("failed to update playlist:", err);
@@ -148,12 +212,20 @@ export default function PlaylistEditScreen() {
         {saving ? (
           <ActivityIndicator size="small" style={{ marginRight: 16 }} />
         ) : (
-          <Appbar.Action
-            icon="check"
-            onPress={handleSave}
-            disabled={loading || !canEdit}
-            accessibilityLabel="save changes"
-          />
+          <>
+            <Appbar.Action
+              icon="playlist-plus"
+              onPress={() => setAddSongsVisible(true)}
+              disabled={loading || !canEdit}
+              accessibilityLabel="add songs"
+            />
+            <Appbar.Action
+              icon="check"
+              onPress={handleSave}
+              disabled={loading || !canEdit || !hasUnsavedChanges}
+              accessibilityLabel="save changes"
+            />
+          </>
         )}
       </Appbar.Header>
 
@@ -179,7 +251,12 @@ export default function PlaylistEditScreen() {
           <Text variant="bodyLarge">no tracks found in playlist</Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={playlistDetailStyles.listContent}>
+        <ScrollView
+          contentContainerStyle={[
+            playlistDetailStyles.listContent,
+            { paddingBottom: insets.bottom + 96 + miniPlayerOffset },
+          ]}
+        >
           <DraggableList
             data={draftSongs}
             keyExtractor={(item, index) => `${item.id}-${index}`}
@@ -203,6 +280,81 @@ export default function PlaylistEditScreen() {
           />
         </ScrollView>
       )}
+
+      {!loading && canEdit && (
+        <FAB
+          icon="playlist-plus"
+          label="add songs"
+          onPress={() => setAddSongsVisible(true)}
+          disabled={saving}
+          accessibilityLabel="add songs floating button"
+          style={[
+            styles.fab,
+            {
+              // Positioned above `MiniPlayer` (see `stylesheets/miniPlayer.ts` & `PlayerOverlayContext`)
+              bottom:
+                Math.max(insets.bottom, spacing.md) +
+                spacing.sm +
+                miniPlayerOffset,
+              backgroundColor: theme.colors.primaryContainer,
+            },
+          ]}
+          color={theme.colors.onPrimaryContainer}
+        />
+      )}
+
+      <AddSongsToPlaylistModal
+        visible={addSongsVisible}
+        onDismiss={() => setAddSongsVisible(false)}
+        onAddSongs={handleAddSongs}
+        existingSongIds={existingSongIds}
+      />
+
+      <Portal>
+        <Dialog
+          visible={discardDialogVisible}
+          onDismiss={() => setDiscardDialogVisible(false)}
+        >
+          <Dialog.Title>unsaved changes</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">
+              you have unsaved changes. do you want to save them before leaving?
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button
+              onPress={handleDiscardChanges}
+              textColor={theme.colors.error}
+              accessibilityLabel="discard changes"
+            >
+              discard
+            </Button>
+            <Button
+              onPress={() => setDiscardDialogVisible(false)}
+              accessibilityLabel="cancel dialog"
+            >
+              cancel
+            </Button>
+            <Button
+              mode="contained-tonal"
+              onPress={() => {
+                setDiscardDialogVisible(false);
+                handleSave();
+              }}
+              accessibilityLabel="save from dialog"
+            >
+              save
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </Surface>
   );
 }
+
+const styles = StyleSheet.create({
+  fab: {
+    position: "absolute",
+    right: spacing.md,
+  },
+});
