@@ -1,5 +1,15 @@
 # changelog
 
+## unreleased
+
+### user release notes
+
+- add create playlist dialog in playlists screen and "add to playlist" sheet.
+
+### internal notes
+
+- add createPlaylist in services/api.ts and CreatePlaylistDialog wired into PlaylistsScreen and AddToPlaylistModal.
+
 ## 2.44.0+93
 
 ### user release notes
@@ -8,7 +18,6 @@
 - add smart playlist indicator.
 - add edit option in playlist menu.
 - add "add to playlist" checklist in song options menu and music player.
-- add create playlist dialog in playlists screen and "add to playlist" sheet.
 - add edit playlist screen (wip) with support for:
   - reordering tracks.
   - adding tracks.
@@ -23,7 +32,6 @@
 - persist OpenSubsonic readOnly/readonly and validUntil playlist fields in sqlite and guard smart playlists from editing.
 - add addSongToPlaylists batched helper in services/api.ts and AddToPlaylistModal wired into SongContextMenuModal and PlayerContent.
 - add AddSongsToPlaylistModal with search/sort/checklist, extended FAB cleared above MiniPlayer, unsaved-changes dialog, per-track removal, and dirty-state save guard in PlaylistEditScreen.
-- add createPlaylist in services/api.ts and CreatePlaylistDialog wired into PlaylistsScreen and AddToPlaylistModal.
 
 ## 2.43.1+92
 
