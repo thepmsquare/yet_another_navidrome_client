@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 2.44.0+93
 
 ### user release notes
 
@@ -12,6 +12,7 @@
   - reordering tracks.
   - adding tracks.
   - removing tracks.
+- bug fixed in android notification (last song in queue, repeat mode icon).
 
 ### internal notes
 

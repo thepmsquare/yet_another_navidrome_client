@@ -318,6 +318,9 @@ class AudioPlaybackService : MediaSessionService() {
               )
             )
           }
+          if (exoPlayer.playWhenReady) {
+            exoPlayer.playWhenReady = false
+          }
           eventListener?.onTrackEnded()
         }
         eventListener?.onPlaybackStateChanged(getPlaybackStatusMap())
@@ -445,6 +448,10 @@ class AudioPlaybackService : MediaSessionService() {
           Player.COMMAND_SET_SPEED_AND_PITCH -> true
           else -> super.isCommandAvailable(command)
         }
+      }
+
+      override fun play() {
+        playPlayback()
       }
 
       override fun seekToNext() {
@@ -1050,6 +1057,8 @@ class AudioPlaybackService : MediaSessionService() {
     }
     if (p.playbackState == Player.STATE_IDLE) {
       p.prepare()
+    } else if (p.playbackState == Player.STATE_ENDED) {
+      p.seekToDefaultPosition()
     }
     p.play()
     startAsForegroundService()
@@ -1405,6 +1414,12 @@ class AudioPlaybackService : MediaSessionService() {
 
   private fun getRepeatIconResId(mode: String): Int {
     return try {
+      when (mode) {
+        "one" -> R.drawable.ic_repeat_one
+        "all" -> R.drawable.ic_repeat
+        else -> R.drawable.ic_repeat_off
+      }
+    } catch (_: Exception) {
       val resName = when (mode) {
         "one" -> "ic_repeat_one"
         "all" -> "ic_repeat"
@@ -1412,8 +1427,6 @@ class AudioPlaybackService : MediaSessionService() {
       }
       val resId = resources.getIdentifier(resName, "drawable", packageName)
       if (resId != 0) resId else android.R.drawable.ic_menu_rotate
-    } catch (_: Exception) {
-      android.R.drawable.ic_menu_rotate
     }
   }
 
