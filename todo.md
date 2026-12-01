@@ -17,7 +17,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
 - [/] **playlist management & mutations** (`lib-1`)
   - **context:** only read paths exist (`getPlaylists`, `getPlaylist`). there is no create/update/delete api or ui.
   - **task:**
-    - [ ] create new playlist dialog.
+    - [x] create new playlist dialog.
     - [x] "add to playlist" from song menus across player and library.
     - [ ] skip duplicates option in "add to playlist" / "add songs" checklists (surface already-present indicator once `lib-2` playlist track caching lands).
     - [x] remove songs from a playlist.

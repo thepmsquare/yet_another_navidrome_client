@@ -19,6 +19,10 @@ jest.mock("react-native-paper", () => {
   };
 });
 
+jest.mock("@/components/CreatePlaylistDialog", () => ({
+  CreatePlaylistDialog: "CreatePlaylistDialog",
+}));
+
 jest.mock("@/services/api", () => ({
   addSongToPlaylists: jest.fn(),
   getStoredCredentials: jest.fn(),
@@ -190,5 +194,37 @@ describe("AddToPlaylistModal", () => {
         onAction: expect.any(Function),
       }),
     );
+  });
+
+  it("opens CreatePlaylistDialog with current song id when new playlist is pressed", async () => {
+    const handleDismiss = jest.fn();
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(
+        <AddToPlaylistModal visible={true} onDismiss={handleDismiss} song={mockSong} />,
+      );
+    });
+
+    const newBtn = component.root.findAll(
+      (node: any) =>
+        typeof node.props?.onPress === "function" &&
+        node.props?.accessibilityLabel === "new playlist",
+    )[0];
+    expect(newBtn).toBeDefined();
+
+    renderer.act(() => {
+      newBtn.props.onPress();
+    });
+
+    const dialog = component.root.findByType("CreatePlaylistDialog" as any);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.initialSongIds).toEqual(["song-1"]);
+
+    renderer.act(() => {
+      dialog.props.onCreated({ id: "pl-new", name: "Fresh" });
+    });
+
+    expect(showSnackbar).toHaveBeenCalledWith("added to 1 playlist");
+    expect(handleDismiss).toHaveBeenCalled();
   });
 });

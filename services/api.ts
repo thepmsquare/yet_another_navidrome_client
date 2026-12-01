@@ -18,6 +18,7 @@ import {
   AlbumList2Type,
   AlbumWithSongsID3,
   ArtistInfo,
+  CreatePlaylistParams,
   GetAlbumList2Params,
   PingResponse,
   Playlist,
@@ -705,6 +706,81 @@ export async function getPlaylist(
   }
 
   return res.playlist;
+}
+
+export async function createPlaylist(
+  params: CreatePlaylistParams,
+): Promise<Playlist | null> {
+  const trimmedName = params?.name?.trim();
+  if (!trimmedName) {
+    throw new Error("playlist name is required");
+  }
+
+  const bodyParams = new URLSearchParams();
+  bodyParams.append("name", trimmedName);
+
+  if (params.songIds) {
+    for (const songId of params.songIds) {
+      if (typeof songId === "string" && songId.trim() !== "") {
+        bodyParams.append("songId", songId);
+      }
+    }
+  }
+
+  const creds = await getStoredCredentials();
+  const restBase = getRestBaseUrl(creds.serverUrl);
+  const authQuery = await buildAuthParams(creds);
+
+  const url = `${restBase}/createPlaylist.view?${authQuery}`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: bodyParams.toString(),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `createPlaylist request failed with status ${response.status}`,
+    );
+  }
+
+  const data = await response.json();
+  const parsed = subsonicGetPlaylistResponseWrapperSchema.safeParse(data);
+  if (!parsed.success) {
+    throw new Error("failed to parse createPlaylist response");
+  }
+
+  const res = parsed.data["subsonic-response"];
+  if (res.status !== "ok") {
+    throw new Error(res.error?.message || "createPlaylist failed");
+  }
+
+  if (!res.playlist) {
+    return null;
+  }
+
+  let created: Playlist = res.playlist;
+  const trimmedComment = params.comment?.trim();
+  const hasComment = Boolean(trimmedComment);
+  const hasPublic = typeof params.public === "boolean" && params.public;
+
+  if (hasComment || hasPublic) {
+    await updatePlaylist({
+      playlistId: created.id,
+      comment: hasComment ? trimmedComment : undefined,
+      public: typeof params.public === "boolean" ? params.public : undefined,
+    });
+    created = {
+      ...created,
+      ...(hasComment ? { comment: trimmedComment } : {}),
+      ...(typeof params.public === "boolean" ? { public: params.public } : {}),
+    };
+  }
+
+  upsertPlaylistsBatch([created]);
+  return created;
 }
 
 export function computePlaylistReorderUpdate(

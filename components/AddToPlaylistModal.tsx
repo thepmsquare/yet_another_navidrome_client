@@ -11,6 +11,7 @@ import {
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { CreatePlaylistDialog } from "@/components/CreatePlaylistDialog";
 import { addSongToPlaylists, getStoredCredentials } from "@/services/api";
 import { getAllPlaylists } from "@/services/db";
 import { showSnackbar } from "@/services/snackbar";
@@ -71,6 +72,7 @@ export function AddToPlaylistModal({
 
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [createDialogVisible, setCreateDialogVisible] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -125,15 +127,33 @@ export function AddToPlaylistModal({
     dispatchAddToPlaylists(song.id, targetIds);
   }, [onDismiss, selectedIds, song]);
 
+  const handleOpenCreateDialog = useCallback(() => {
+    triggerHapticSelection();
+    setCreateDialogVisible(true);
+  }, []);
+
+  const handleCloseCreateDialog = useCallback(() => {
+    setCreateDialogVisible(false);
+    onDismiss();
+  }, [onDismiss]);
+
+  const handlePlaylistCreated = useCallback(() => {
+    setCreateDialogVisible(false);
+    setSelectedIds(new Set());
+    onDismiss();
+    showSnackbar("added to 1 playlist");
+  }, [onDismiss]);
+
   if (!song) return null;
 
   const songSubtitle = [song.title, song.artist].filter(Boolean).join(" • ");
   const selectedCount = selectedIds.size;
 
   return (
+    <>
     <Portal>
       <Modal
-        visible={visible}
+        visible={visible && !createDialogVisible}
         onDismiss={handleDismiss}
         style={styles.modalRoot}
         contentContainerStyle={[
@@ -260,28 +280,46 @@ export function AddToPlaylistModal({
         <View style={styles.footer}>
           <Button
             mode="text"
-            onPress={handleDismiss}
-            accessibilityLabel="cancel"
+            icon="plus"
+            onPress={handleOpenCreateDialog}
+            accessibilityLabel="new playlist"
             labelStyle={styles.buttonLabel}
           >
-            cancel
+            new playlist
           </Button>
-          <Button
-            mode="contained"
-            onPress={handleConfirm}
-            disabled={selectedCount === 0}
-            accessibilityLabel={
-              selectedCount > 0
-                ? `add to ${selectedCount} ${selectedCount === 1 ? "playlist" : "playlists"}`
-                : "add to playlist"
-            }
-            labelStyle={styles.buttonLabel}
-          >
-            {selectedCount > 0 ? `add (${selectedCount})` : "add"}
-          </Button>
+          <View style={styles.footerRight}>
+            <Button
+              mode="text"
+              onPress={handleDismiss}
+              accessibilityLabel="cancel"
+              labelStyle={styles.buttonLabel}
+            >
+              cancel
+            </Button>
+            <Button
+              mode="contained"
+              onPress={handleConfirm}
+              disabled={selectedCount === 0}
+              accessibilityLabel={
+                selectedCount > 0
+                  ? `add to ${selectedCount} ${selectedCount === 1 ? "playlist" : "playlists"}`
+                  : "add to playlist"
+              }
+              labelStyle={styles.buttonLabel}
+            >
+              {selectedCount > 0 ? `add (${selectedCount})` : "add"}
+            </Button>
+          </View>
         </View>
       </Modal>
     </Portal>
+    <CreatePlaylistDialog
+      visible={createDialogVisible}
+      onDismiss={handleCloseCreateDialog}
+      initialSongIds={song ? [song.id] : undefined}
+      onCreated={handlePlaylistCreated}
+    />
+    </>
   );
 }
 
@@ -349,11 +387,15 @@ const styles = StyleSheet.create({
   },
   footer: {
     flexDirection: "row",
-    justifyContent: "flex-end",
+    justifyContent: "space-between",
     alignItems: "center",
-    gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.xs,
+  },
+  footerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
   },
   buttonLabel: {
     textTransform: "lowercase",

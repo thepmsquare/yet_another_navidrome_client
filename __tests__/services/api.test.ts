@@ -2,6 +2,7 @@ import {
   addSongToPlaylists,
   client_app_sync,
   computePlaylistReorderUpdate,
+  createPlaylist,
   getCoverArtBaseUrl,
   getCoverArtUrl,
   getPlaylist,
@@ -1586,6 +1587,95 @@ describe("api service", () => {
       expect(result.succeeded).toEqual(["pl-1", "pl-3"]);
       expect(result.failed).toHaveLength(1);
       expect(result.failed[0].playlistId).toBe("pl-2");
+    });
+  });
+
+  describe("createPlaylist", () => {
+    it("should throw error if name is empty", async () => {
+      await expect(createPlaylist({ name: "   " })).rejects.toThrow(
+        "playlist name is required",
+      );
+    });
+
+    it("should POST name and songIds, upsert created playlist, and chain updatePlaylist for comment/public", async () => {
+      const createdPlaylist = {
+        id: "pl-new",
+        name: "Roadtrip",
+        songCount: 2,
+        owner: "demo_user",
+      };
+
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            "subsonic-response": {
+              status: "ok",
+              version: "1.16.1",
+              playlist: createdPlaylist,
+            },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            "subsonic-response": {
+              status: "ok",
+              version: "1.16.1",
+            },
+          }),
+        });
+
+      const result = await createPlaylist({
+        name: "Roadtrip",
+        comment: "highway tunes",
+        public: true,
+        songIds: ["s1", "s2"],
+      });
+
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+      const [createUrl, createOpts] = (global.fetch as jest.Mock).mock.calls[0];
+      expect(createUrl).toContain("createPlaylist.view?");
+      const createBody = new URLSearchParams(createOpts.body);
+      expect(createBody.get("name")).toBe("Roadtrip");
+      expect(createBody.getAll("songId")).toEqual(["s1", "s2"]);
+
+      const [updateUrl, updateOpts] = (global.fetch as jest.Mock).mock.calls[1];
+      expect(updateUrl).toContain("updatePlaylist.view?");
+      const updateBody = new URLSearchParams(updateOpts.body);
+      expect(updateBody.get("playlistId")).toBe("pl-new");
+      expect(updateBody.get("comment")).toBe("highway tunes");
+      expect(updateBody.get("public")).toBe("true");
+
+      expect(db.upsertPlaylistsBatch).toHaveBeenCalledWith([
+        {
+          ...createdPlaylist,
+          comment: "highway tunes",
+          public: true,
+        },
+      ]);
+      expect(result).toEqual({
+        ...createdPlaylist,
+        comment: "highway tunes",
+        public: true,
+      });
+    });
+
+    it("should return null if server omits playlist object (subsonic < 1.14.0)", async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          "subsonic-response": {
+            status: "ok",
+            version: "1.13.0",
+          },
+        }),
+      });
+
+      const result = await createPlaylist({ name: "Legacy" });
+      expect(result).toBeNull();
+      expect(db.upsertPlaylistsBatch).not.toHaveBeenCalled();
     });
   });
 });

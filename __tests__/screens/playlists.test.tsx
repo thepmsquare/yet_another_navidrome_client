@@ -52,6 +52,10 @@ jest.mock("expo-image", () => ({
   Image: "Image",
 }));
 
+jest.mock("@/components/CreatePlaylistDialog", () => ({
+  CreatePlaylistDialog: "CreatePlaylistDialog",
+}));
+
 jest.mock("@/services/api", () => ({
   getCoverArtBaseUrl: jest.fn(),
   getPlaylists: jest.fn(),
@@ -256,6 +260,44 @@ describe("PlaylistsScreen", () => {
 
     expect(getPlaylists).toHaveBeenCalled();
     expect(upsertPlaylistsBatch).toHaveBeenCalledWith(mockPlaylists);
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("opens CreatePlaylistDialog from header button and refreshes list on create", async () => {
+    (getAllPlaylists as jest.Mock).mockReturnValue(mockPlaylists);
+
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistsScreen />);
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const createBtn = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "create playlist");
+    expect(createBtn).toBeDefined();
+
+    renderer.act(() => {
+      createBtn.props.onPress();
+    });
+
+    const dialog = component.root.findByType("CreatePlaylistDialog" as any);
+    expect(dialog.props.visible).toBe(true);
+
+    const updated = [
+      ...mockPlaylists,
+      { id: "pl-3", name: "New Mix", songCount: 0 },
+    ];
+    (getAllPlaylists as jest.Mock).mockReturnValue(updated);
+
+    renderer.act(() => {
+      dialog.props.onCreated({ id: "pl-3", name: "New Mix", songCount: 0 });
+    });
+
+    expect(getAllPlaylists).toHaveBeenCalledTimes(2);
 
     renderer.act(() => {
       component.unmount();

@@ -11,6 +11,7 @@ import {
   Text,
 } from "react-native-paper";
 
+import { CreatePlaylistDialog } from "@/components/CreatePlaylistDialog";
 import { PlaylistRow } from "@/components/PlaylistRow";
 
 import { getCoverArtBaseUrl, getPlaylists } from "@/services/api";
@@ -53,6 +54,7 @@ export default function PlaylistsScreen() {
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
   const [menuVisible, setMenuVisible] = useState(false);
+  const [createDialogVisible, setCreateDialogVisible] = useState(false);
   const [getArtUrl, setGetArtUrl] = useState<
     ((id?: string | null) => string | null) | null
   >(null);
@@ -125,6 +127,11 @@ export default function PlaylistsScreen() {
           accessibilityLabel="go back"
         />
         <Appbar.Content title="playlists" />
+        <Appbar.Action
+          icon="plus"
+          onPress={() => setCreateDialogVisible(true)}
+          accessibilityLabel="create playlist"
+        />
       </Appbar.Header>
 
       <Searchbar
@@ -192,6 +199,18 @@ export default function PlaylistsScreen() {
         renderItem={({ item }) => (
           <PlaylistRow playlist={item} getArtUrl={getArtUrl} />
         )}
+      />
+
+      <CreatePlaylistDialog
+        visible={createDialogVisible}
+        onDismiss={() => setCreateDialogVisible(false)}
+        onCreated={(created) => {
+          if (created) {
+            setPlaylists(getAllPlaylists());
+          } else {
+            onRefresh();
+          }
+        }}
       />
     </Surface>
   );

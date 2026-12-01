@@ -479,3 +479,10 @@ export interface AddSongToPlaylistsResult {
   succeeded: string[];
   failed: { playlistId: string; error: unknown }[];
 }
+
+export interface CreatePlaylistParams {
+  name: string;
+  comment?: string;
+  public?: boolean;
+  songIds?: string[];
+}
