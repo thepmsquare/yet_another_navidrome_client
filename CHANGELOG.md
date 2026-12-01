@@ -5,10 +5,12 @@
 ### user release notes
 
 - add create playlist dialog in playlists screen and "add to playlist" sheet.
+- fix mini player intermittently disappearing after backgrounding or navigating back from album/artist screens.
 
 ### internal notes
 
 - add createPlaylist in services/api.ts and CreatePlaylistDialog wired into PlaylistsScreen and AddToPlaylistModal.
+- preserve bottomBarHeight across AppBottomBar unmounts (reset only on logout), always notify listeners on session hydration/resume in services/player.ts, and guard MiniPlayer horizontal swipes at queue boundaries.
 
 ## 2.44.0+93
 

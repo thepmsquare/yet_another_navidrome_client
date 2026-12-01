@@ -81,6 +81,8 @@ export function MiniPlayer({
     position,
     duration,
     isPlayingFromCache,
+    hasNext,
+    hasPrevious,
   } = playerState;
 
   const progress = useMemo(() => {
@@ -166,7 +168,7 @@ export function MiniPlayer({
         event.translationX > SWIPE_THRESHOLD ||
         event.velocityX > VELOCITY_THRESHOLD;
 
-      if (isSwipeLeft) {
+      if (isSwipeLeft && hasNext !== false) {
         // Swipe left -> play next
         translateX.value = withTiming(
           -EXIT_DISTANCE,
@@ -178,7 +180,7 @@ export function MiniPlayer({
           },
         );
         trackOpacity.value = withTiming(0, { duration: 120 });
-      } else if (isSwipeRight) {
+      } else if (isSwipeRight && hasPrevious !== false) {
         // Swipe right -> play previous
         translateX.value = withTiming(
           EXIT_DISTANCE,

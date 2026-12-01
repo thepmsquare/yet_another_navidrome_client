@@ -103,6 +103,7 @@ export function AppBottomBar({
     const unsubAuth = subscribeAuthState((isLoggedIn) => {
       if (!isLoggedIn) {
         setHasSyncedOnce(false);
+        setBottomBarHeight(0);
       } else {
         setHasSyncedOnce(checkHasSyncedOnce());
       }
@@ -127,12 +128,6 @@ export function AppBottomBar({
     }),
     [activeIndex],
   );
-
-  useEffect(() => {
-    return () => {
-      setBottomBarHeight(0);
-    };
-  }, [setBottomBarHeight]);
 
   if (!hasSyncedOnce) {
     return null;

@@ -249,6 +249,7 @@ export async function hydratePlayerSession(): Promise<void> {
           position: session.position || 0,
           repeatMode: currentRepeatMode,
         };
+        notifyStateChanged();
       }
     }
   } catch (err) {
@@ -717,9 +718,10 @@ function ensureListenersInitialized(): void {
           repeatMode: currentRepeatMode,
         };
         await checkAndScrobble();
-        notifyStateChanged();
       } catch {
         // ignore
+      } finally {
+        notifyStateChanged();
       }
       syncPendingScrobbles().catch((err) =>
         console.error("failed to sync pending scrobbles on app active:", err),

@@ -121,4 +121,30 @@ describe("AppBottomBar", () => {
 
     expect(component.toJSON()).toBeNull();
   });
+
+  it("does not reset bottomBarHeight on unmount, only on logout", () => {
+    const { subscribeAuthState } = require("@/services/api");
+    let authCallback: ((loggedIn: boolean) => void) | null = null;
+    (subscribeAuthState as jest.Mock).mockImplementation((cb: any) => {
+      authCallback = cb;
+      return jest.fn();
+    });
+
+    let component: any;
+    renderer.act(() => {
+      component = renderer.create(<AppBottomBar />);
+    });
+
+    renderer.act(() => {
+      component.unmount();
+    });
+
+    expect(mockSetBottomBarHeight).not.toHaveBeenCalledWith(0);
+
+    renderer.act(() => {
+      authCallback?.(false);
+    });
+
+    expect(mockSetBottomBarHeight).toHaveBeenCalledWith(0);
+  });
 });

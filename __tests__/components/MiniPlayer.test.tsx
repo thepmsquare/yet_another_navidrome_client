@@ -372,4 +372,34 @@ describe("MiniPlayer", () => {
       component.unmount();
     });
   });
+
+  it("does not animate out or call playNext/playPrevious when hasNext/hasPrevious is false", async () => {
+    (usePlayerState as jest.Mock).mockReturnValue({
+      currentTrack: mockTrack,
+      isPlaying: true,
+      isBuffering: false,
+      position: 100,
+      duration: 382,
+      isPlayingFromCache: false,
+      hasNext: false,
+      hasPrevious: false,
+    });
+
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<MiniPlayer />);
+    });
+
+    await renderer.act(async () => {
+      capturedHorizontalPan._onEnd({ translationX: -80, velocityX: -600 });
+      capturedHorizontalPan._onEnd({ translationX: 80, velocityX: 600 });
+    });
+
+    expect(playNext).not.toHaveBeenCalled();
+    expect(playPrevious).not.toHaveBeenCalled();
+
+    await renderer.act(async () => {
+      component.unmount();
+    });
+  });
 });
