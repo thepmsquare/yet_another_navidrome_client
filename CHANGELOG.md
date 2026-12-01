@@ -1,16 +1,18 @@
 # changelog
 
-## unreleased
+## 2.45.0+94
 
 ### user release notes
 
 - add create playlist dialog in playlists screen and "add to playlist" sheet.
 - fix mini player intermittently disappearing after backgrounding or navigating back from album/artist screens.
+- fix library sync not pruning deleted tracks, albums, artists, and playlists.
 
 ### internal notes
 
 - add createPlaylist in services/api.ts and CreatePlaylistDialog wired into PlaylistsScreen and AddToPlaylistModal.
 - preserve bottomBarHeight across AppBottomBar unmounts (reset only on logout), always notify listeners on session hydration/resume in services/player.ts, and guard MiniPlayer horizontal swipes at queue boundaries.
+- use SQLite temp staging tables with atomic transaction swap in services/db.ts and client_app_sync, guard against active/drifting server scans, and prune deleted songs from song_cache via deleteSongFromCache.
 
 ## 2.44.0+93
 

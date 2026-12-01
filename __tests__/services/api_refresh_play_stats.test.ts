@@ -43,6 +43,13 @@ jest.mock("@/services/db", () => ({
   upsertAlbumsBatch: jest.fn(),
   upsertSongsBatch: jest.fn(),
   upsertPlaylistsBatch: jest.fn(),
+  beginSyncStaging: jest.fn(),
+  clearSyncStaging: jest.fn(),
+  commitSyncStaging: jest.fn(() => []),
+}));
+
+jest.mock("@/services/songCache", () => ({
+  deleteSongFromCache: jest.fn().mockResolvedValue(undefined),
 }));
 
 describe("refreshPlayStats and helpers", () => {

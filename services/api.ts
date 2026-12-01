@@ -1,4 +1,7 @@
 import {
+  beginSyncStaging,
+  clearSyncStaging,
+  commitSyncStaging,
   getAlbumById,
   getDb,
   getLocalCounts,
@@ -12,6 +15,7 @@ import {
   upsertPlaylistsBatch,
   upsertSongsBatch,
 } from "@/services/db";
+import { deleteSongFromCache } from "@/services/songCache";
 import {
   AddSongToPlaylistsResult,
   AlbumID3,
@@ -387,6 +391,21 @@ export async function client_app_sync(
 
     const storedLastScan = getSyncMeta("lastScan");
     const currentLastScan = scanStatus.lastScan ?? "";
+    const lastSyncedAt = getSyncMeta("lastSyncedAt");
+
+    if (!force && scanStatus.scanning && lastSyncedAt) {
+      const localCounts = getLocalCounts();
+      return {
+        synced: false,
+        playStatsRefreshed,
+        artistCount: localCounts.artistCount,
+        albumCount: localCounts.albumCount,
+        songCount: localCounts.songCount,
+        playlistCount: localCounts.playlistCount,
+        lastScan: storedLastScan ?? undefined,
+        lastSyncedAt,
+      };
+    }
 
     if (
       !force &&
@@ -403,122 +422,178 @@ export async function client_app_sync(
         songCount: localCounts.songCount,
         playlistCount: localCounts.playlistCount,
         lastScan: storedLastScan,
-        lastSyncedAt: getSyncMeta("lastSyncedAt") ?? undefined,
+        lastSyncedAt: lastSyncedAt ?? undefined,
       };
     }
 
-    const batchSize = 500;
-    let artistOffset = 0;
-    let albumOffset = 0;
-    let songOffset = 0;
+    beginSyncStaging();
+    let stagingActive = true;
 
-    let totalArtists = 0;
-    let totalAlbums = 0;
-    let totalSongs = 0;
+    try {
+      const batchSize = 500;
+      let artistOffset = 0;
+      let albumOffset = 0;
+      let songOffset = 0;
 
-    let fetchArtists = true;
-    let fetchAlbums = true;
-    let fetchSongs = true;
+      let totalArtists = 0;
+      let totalAlbums = 0;
+      let totalSongs = 0;
 
-    while (fetchArtists || fetchAlbums || fetchSongs) {
+      let fetchArtists = true;
+      let fetchAlbums = true;
+      let fetchSongs = true;
+
+      while (fetchArtists || fetchAlbums || fetchSongs) {
+        if (isCancelled) {
+          break;
+        }
+
+        const res = await search3({
+          query: "",
+          artistCount: fetchArtists ? batchSize : 0,
+          artistOffset,
+          albumCount: fetchAlbums ? batchSize : 0,
+          albumOffset,
+          songCount: fetchSongs ? batchSize : 0,
+          songOffset,
+        });
+
+        if (isCancelled) {
+          break;
+        }
+
+        const artists = res.artist || [];
+        const albums = res.album || [];
+        const songs = res.song || [];
+
+        if (fetchArtists) {
+          if (artists.length > 0) {
+            upsertArtistsBatch(artists, "temp.artists_staging");
+            totalArtists += artists.length;
+            artistOffset += artists.length;
+          }
+          if (artists.length < batchSize) {
+            fetchArtists = false;
+          }
+        }
+
+        if (fetchAlbums) {
+          if (albums.length > 0) {
+            upsertAlbumsBatch(albums, "temp.albums_staging");
+            totalAlbums += albums.length;
+            albumOffset += albums.length;
+          }
+          if (albums.length < batchSize) {
+            fetchAlbums = false;
+          }
+        }
+
+        if (fetchSongs) {
+          if (songs.length > 0) {
+            upsertSongsBatch(songs, "temp.songs_staging");
+            totalSongs += songs.length;
+            songOffset += songs.length;
+          }
+          if (songs.length < batchSize) {
+            fetchSongs = false;
+          }
+        }
+
+        const progressText =
+          totalSongs > 0
+            ? `synced ${totalSongs} tracks`
+            : totalAlbums > 0
+              ? `synced ${totalAlbums} albums`
+              : totalArtists > 0
+                ? `synced ${totalArtists} artists`
+                : "syncing library...";
+        updateSyncProgress("syncing library", progressText, 0, 0);
+      }
+
+      let totalPlaylists = 0;
+      let playlistsSynced = false;
+      if (!isCancelled) {
+        updateSyncProgress("syncing library", "syncing playlists...", 0, 0);
+        try {
+          const playlists = await getPlaylists();
+          playlistsSynced = true;
+          if (playlists.length > 0) {
+            upsertPlaylistsBatch(playlists, "temp.playlists_staging");
+            totalPlaylists = playlists.length;
+          }
+        } catch (error) {
+          console.error("failed to sync playlists:", error);
+        }
+      }
+
       if (isCancelled) {
-        break;
+        clearSyncStaging();
+        stagingActive = false;
+        const localCounts = getLocalCounts();
+        return {
+          synced: false,
+          playStatsRefreshed,
+          artistCount: localCounts.artistCount,
+          albumCount: localCounts.albumCount,
+          songCount: localCounts.songCount,
+          playlistCount: localCounts.playlistCount,
+          lastScan: storedLastScan ?? undefined,
+          lastSyncedAt: lastSyncedAt ?? undefined,
+        };
       }
 
-      const res = await search3({
-        query: "",
-        artistCount: fetchArtists ? batchSize : 0,
-        artistOffset,
-        albumCount: fetchAlbums ? batchSize : 0,
-        albumOffset,
-        songCount: fetchSongs ? batchSize : 0,
-        songOffset,
-      });
-
-      if (isCancelled) {
-        break;
-      }
-
-      const artists = res.artist || [];
-      const albums = res.album || [];
-      const songs = res.song || [];
-
-      if (fetchArtists) {
-        if (artists.length > 0) {
-          upsertArtistsBatch(artists);
-          totalArtists += artists.length;
-          artistOffset += artists.length;
-        }
-        if (artists.length < batchSize) {
-          fetchArtists = false;
-        }
-      }
-
-      if (fetchAlbums) {
-        if (albums.length > 0) {
-          upsertAlbumsBatch(albums);
-          totalAlbums += albums.length;
-          albumOffset += albums.length;
-        }
-        if (albums.length < batchSize) {
-          fetchAlbums = false;
-        }
-      }
-
-      if (fetchSongs) {
-        if (songs.length > 0) {
-          upsertSongsBatch(songs);
-          totalSongs += songs.length;
-          songOffset += songs.length;
-        }
-        if (songs.length < batchSize) {
-          fetchSongs = false;
-        }
-      }
-
-      const progressText =
-        totalSongs > 0
-          ? `synced ${totalSongs} tracks`
-          : totalAlbums > 0
-            ? `synced ${totalAlbums} albums`
-            : totalArtists > 0
-              ? `synced ${totalArtists} artists`
-              : "syncing library...";
-      updateSyncProgress("syncing library", progressText, 0, 0);
-    }
-
-    let totalPlaylists = 0;
-    if (!isCancelled) {
-      updateSyncProgress("syncing library", "syncing playlists...", 0, 0);
-      try {
-        const playlists = await getPlaylists();
-        if (playlists.length > 0) {
-          upsertPlaylistsBatch(playlists);
-          totalPlaylists = playlists.length;
-        }
-      } catch (error) {
-        console.error("failed to sync playlists:", error);
-      }
-    }
-
-    const now = new Date().toISOString();
-    if (!isCancelled) {
+      let effectiveLastScan: string | undefined = currentLastScan || undefined;
       if (currentLastScan) {
-        setSyncMeta("lastScan", currentLastScan);
+        try {
+          const postScan = await getScanStatus();
+          if (
+            postScan.scanning ||
+            (postScan.lastScan && postScan.lastScan !== currentLastScan)
+          ) {
+            effectiveLastScan = undefined;
+          }
+        } catch {
+          // keep currentLastScan if post-check fails transiently
+        }
       }
-      setSyncMeta("lastSyncedAt", now);
-    }
 
-    return {
-      synced: !isCancelled,
-      playStatsRefreshed,
-      artistCount: totalArtists,
-      albumCount: totalAlbums,
-      songCount: totalSongs,
-      playlistCount: totalPlaylists,
-      lastScan: currentLastScan,
-      lastSyncedAt: now,
-    };
+      const now = new Date().toISOString();
+      const deletedSongIds = commitSyncStaging({
+        syncPlaylists: playlistsSynced,
+        lastScan: effectiveLastScan,
+        lastSyncedAt: now,
+      });
+      stagingActive = false;
+
+      if (Array.isArray(deletedSongIds) && deletedSongIds.length > 0) {
+        for (const songId of deletedSongIds) {
+          try {
+            await deleteSongFromCache(songId);
+          } catch (error) {
+            console.error("failed to clean up deleted cached song:", error);
+          }
+        }
+      }
+
+      return {
+        synced: true,
+        playStatsRefreshed,
+        artistCount: totalArtists,
+        albumCount: totalAlbums,
+        songCount: totalSongs,
+        playlistCount: totalPlaylists,
+        lastScan: effectiveLastScan ?? currentLastScan,
+        lastSyncedAt: now,
+      };
+    } finally {
+      if (stagingActive) {
+        try {
+          clearSyncStaging();
+        } catch {
+          // ignore
+        }
+      }
+    }
   } finally {
     cancelSub.remove();
     stopSyncForegroundService();

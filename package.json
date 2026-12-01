@@ -1,8 +1,8 @@
 {
   "name": "navidrome_client",
   "main": "expo-router/entry",
-  "version": "2.44.0",
-  "versionCode": 93,
+  "version": "2.45.0",
+  "versionCode": 94,
   "repository": "https://github.com/thepmsquare/yet_another_navidrome_client",
   "scripts": {
     "start": "node scripts/dev.js start",

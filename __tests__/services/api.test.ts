@@ -49,6 +49,7 @@ jest.mock("@/services/player", () => ({
 
 jest.mock("@/services/songCache", () => ({
   clearAllCachedSongs: jest.fn(),
+  deleteSongFromCache: jest.fn().mockResolvedValue(undefined),
 }));
 
 const mockStartSyncForegroundService = jest.fn();
@@ -76,7 +77,10 @@ jest.mock("@/modules/sync-service", () => ({
 }));
 
 jest.mock("@/services/db", () => ({
+  beginSyncStaging: jest.fn(),
   clearDatabase: jest.fn(),
+  clearSyncStaging: jest.fn(),
+  commitSyncStaging: jest.fn(() => []),
   getLocalCounts: jest.fn(() => ({
     artistCount: 1,
     albumCount: 2,
@@ -534,18 +538,28 @@ describe("api service", () => {
       expect(res.albumCount).toBe(1);
       expect(res.songCount).toBe(1);
       expect(res.playlistCount).toBe(1);
-      expect(db.upsertArtistsBatch).toHaveBeenCalled();
-      expect(db.upsertAlbumsBatch).toHaveBeenCalled();
-      expect(db.upsertSongsBatch).toHaveBeenCalled();
-      expect(db.upsertPlaylistsBatch).toHaveBeenCalled();
-      expect(db.setSyncMeta).toHaveBeenCalledWith(
-        "lastScan",
-        "2026-09-02T12:00:00Z",
+      expect(db.beginSyncStaging).toHaveBeenCalled();
+      expect(db.upsertArtistsBatch).toHaveBeenCalledWith(
+        expect.any(Array),
+        "temp.artists_staging",
       );
-      expect(db.setSyncMeta).toHaveBeenCalledWith(
-        "lastSyncedAt",
-        expect.any(String),
+      expect(db.upsertAlbumsBatch).toHaveBeenCalledWith(
+        expect.any(Array),
+        "temp.albums_staging",
       );
+      expect(db.upsertSongsBatch).toHaveBeenCalledWith(
+        expect.any(Array),
+        "temp.songs_staging",
+      );
+      expect(db.upsertPlaylistsBatch).toHaveBeenCalledWith(
+        expect.any(Array),
+        "temp.playlists_staging",
+      );
+      expect(db.commitSyncStaging).toHaveBeenCalledWith({
+        syncPlaylists: true,
+        lastScan: "2026-09-02T12:00:00Z",
+        lastSyncedAt: expect.any(String),
+      });
     });
 
     it("should handle error when syncing playlists gracefully", async () => {
@@ -712,6 +726,116 @@ describe("api service", () => {
       const res = await client_app_sync(true);
       expect(res.synced).toBe(false);
       expect(mockStopSyncForegroundService).toHaveBeenCalledTimes(1);
+      expect(db.clearSyncStaging).toHaveBeenCalled();
+      expect(db.commitSyncStaging).not.toHaveBeenCalled();
+    });
+
+    it("should skip normal sync when server scanStatus.scanning is true and already synced once", async () => {
+      (db.getSyncMeta as jest.Mock).mockImplementation((key: string) => {
+        if (key === "lastScan") return "2026-09-01T12:00:00Z";
+        if (key === "lastSyncedAt") return "2026-09-01T12:05:00Z";
+        return null;
+      });
+
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          "subsonic-response": {
+            status: "ok",
+            version: "1.16.1",
+            type: "navidrome",
+            serverVersion: "0.54.0",
+            scanStatus: {
+              scanning: true,
+              count: 100,
+              lastScan: "2026-09-02T12:00:00Z",
+            },
+          },
+        }),
+      });
+
+      const res = await client_app_sync(false);
+      expect(res.synced).toBe(false);
+      expect(db.beginSyncStaging).not.toHaveBeenCalled();
+    });
+
+    it("should omit lastScan from commitSyncStaging if postScan drifted and clean up pruned cached songs", async () => {
+      (db.getSyncMeta as jest.Mock).mockReturnValue(null);
+      (db.commitSyncStaging as jest.Mock).mockReturnValueOnce([
+        "deleted-song-1",
+      ]);
+
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            "subsonic-response": {
+              status: "ok",
+              version: "1.16.1",
+              type: "navidrome",
+              serverVersion: "0.54.0",
+              scanStatus: {
+                scanning: false,
+                lastScan: "2026-09-02T12:00:00Z",
+              },
+            },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            "subsonic-response": {
+              status: "ok",
+              version: "1.16.1",
+              type: "navidrome",
+              serverVersion: "0.54.0",
+              searchResult3: {
+                artist: [{ id: "art-1", name: "Artist 1" }],
+                album: [{ id: "alb-1", name: "Album 1" }],
+                song: [{ id: "s-1", title: "Song 1" }],
+              },
+            },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            "subsonic-response": {
+              status: "ok",
+              version: "1.16.1",
+              type: "navidrome",
+              serverVersion: "0.54.0",
+              playlists: { playlist: [] },
+            },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            "subsonic-response": {
+              status: "ok",
+              version: "1.16.1",
+              type: "navidrome",
+              serverVersion: "0.54.0",
+              scanStatus: {
+                scanning: true,
+                lastScan: "2026-09-02T12:05:00Z",
+              },
+            },
+          }),
+        });
+
+      const { deleteSongFromCache } = require("@/services/songCache");
+      const res = await client_app_sync(true);
+
+      expect(res.synced).toBe(true);
+      expect(db.commitSyncStaging).toHaveBeenCalledWith({
+        syncPlaylists: true,
+        lastScan: undefined,
+        lastSyncedAt: expect.any(String),
+      });
+      expect(deleteSongFromCache).toHaveBeenCalledWith("deleted-song-1");
     });
   });
 

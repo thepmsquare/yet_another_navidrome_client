@@ -35,14 +35,9 @@ export function getDb(): SQLite.SQLiteDatabase {
   return dbInstance;
 }
 
-function createInitialSchema(db: SQLite.SQLiteDatabase): void {
-  db.execSync(`
-    CREATE TABLE IF NOT EXISTS sync_meta (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS artists (
+function createLibraryTablesSql(prefix: string, suffix: string): string {
+  return `
+    CREATE TABLE IF NOT EXISTS ${prefix}artists${suffix} (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       coverArt TEXT,
@@ -55,10 +50,7 @@ function createInitialSchema(db: SQLite.SQLiteDatabase): void {
       roles TEXT
     );
 
-    CREATE INDEX IF NOT EXISTS idx_artists_name ON artists(name);
-    CREATE INDEX IF NOT EXISTS idx_artists_sortName ON artists(sortName);
-
-    CREATE TABLE IF NOT EXISTS albums (
+    CREATE TABLE IF NOT EXISTS ${prefix}albums${suffix} (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       artist TEXT,
@@ -87,14 +79,7 @@ function createInitialSchema(db: SQLite.SQLiteDatabase): void {
       version TEXT
     );
 
-    CREATE INDEX IF NOT EXISTS idx_albums_name ON albums(name);
-    CREATE INDEX IF NOT EXISTS idx_albums_artistId ON albums(artistId);
-    CREATE INDEX IF NOT EXISTS idx_albums_artist ON albums(artist);
-    CREATE INDEX IF NOT EXISTS idx_albums_year ON albums(year);
-    CREATE INDEX IF NOT EXISTS idx_albums_sortName ON albums(sortName);
-    CREATE INDEX IF NOT EXISTS idx_albums_created ON albums(created);
-
-    CREATE TABLE IF NOT EXISTS songs (
+    CREATE TABLE IF NOT EXISTS ${prefix}songs${suffix} (
       id TEXT PRIMARY KEY,
       parent TEXT,
       isDir INTEGER,
@@ -141,15 +126,7 @@ function createInitialSchema(db: SQLite.SQLiteDatabase): void {
       explicitStatus TEXT
     );
 
-    CREATE INDEX IF NOT EXISTS idx_songs_title ON songs(title);
-    CREATE INDEX IF NOT EXISTS idx_songs_albumId ON songs(albumId);
-    CREATE INDEX IF NOT EXISTS idx_songs_artistId ON songs(artistId);
-    CREATE INDEX IF NOT EXISTS idx_songs_artist ON songs(artist);
-    CREATE INDEX IF NOT EXISTS idx_songs_album ON songs(album);
-    CREATE INDEX IF NOT EXISTS idx_songs_starred ON songs(starred);
-    CREATE INDEX IF NOT EXISTS idx_songs_sortName ON songs(sortName);
-
-    CREATE TABLE IF NOT EXISTS playlists (
+    CREATE TABLE IF NOT EXISTS ${prefix}playlists${suffix} (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       comment TEXT,
@@ -163,6 +140,35 @@ function createInitialSchema(db: SQLite.SQLiteDatabase): void {
       readOnly INTEGER,
       validUntil TEXT
     );
+  `;
+}
+
+function createInitialSchema(db: SQLite.SQLiteDatabase): void {
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS sync_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    ${createLibraryTablesSql("", "")}
+
+    CREATE INDEX IF NOT EXISTS idx_artists_name ON artists(name);
+    CREATE INDEX IF NOT EXISTS idx_artists_sortName ON artists(sortName);
+
+    CREATE INDEX IF NOT EXISTS idx_albums_name ON albums(name);
+    CREATE INDEX IF NOT EXISTS idx_albums_artistId ON albums(artistId);
+    CREATE INDEX IF NOT EXISTS idx_albums_artist ON albums(artist);
+    CREATE INDEX IF NOT EXISTS idx_albums_year ON albums(year);
+    CREATE INDEX IF NOT EXISTS idx_albums_sortName ON albums(sortName);
+    CREATE INDEX IF NOT EXISTS idx_albums_created ON albums(created);
+
+    CREATE INDEX IF NOT EXISTS idx_songs_title ON songs(title);
+    CREATE INDEX IF NOT EXISTS idx_songs_albumId ON songs(albumId);
+    CREATE INDEX IF NOT EXISTS idx_songs_artistId ON songs(artistId);
+    CREATE INDEX IF NOT EXISTS idx_songs_artist ON songs(artist);
+    CREATE INDEX IF NOT EXISTS idx_songs_album ON songs(album);
+    CREATE INDEX IF NOT EXISTS idx_songs_starred ON songs(starred);
+    CREATE INDEX IF NOT EXISTS idx_songs_sortName ON songs(sortName);
 
     CREATE INDEX IF NOT EXISTS idx_playlists_name ON playlists(name);
 
@@ -309,13 +315,16 @@ export function setSyncMeta(key: string, value: string): void {
   );
 }
 
-export function upsertArtistsBatch(artists: ArtistID3[]): void {
+export function upsertArtistsBatch(
+  artists: ArtistID3[],
+  targetTable: string = "artists",
+): void {
   if (artists.length === 0) return;
   const db = getDb();
 
   db.withTransactionSync(() => {
     const stmt = db.prepareSync(`
-      INSERT INTO artists (
+      INSERT INTO ${targetTable} (
         id, name, coverArt, artistImageUrl, albumCount,
         starred, userRating, musicBrainzId, sortName, roles
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -352,13 +361,16 @@ export function upsertArtistsBatch(artists: ArtistID3[]): void {
   });
 }
 
-export function upsertAlbumsBatch(albums: AlbumID3[]): void {
+export function upsertAlbumsBatch(
+  albums: AlbumID3[],
+  targetTable: string = "albums",
+): void {
   if (albums.length === 0) return;
   const db = getDb();
 
   db.withTransactionSync(() => {
     const stmt = db.prepareSync(`
-      INSERT INTO albums (
+      INSERT INTO ${targetTable} (
         id, name, artist, artistId, coverArt,
         songCount, duration, playCount, created, played,
         starred, year, genre, genres, userRating,
@@ -438,13 +450,16 @@ export function upsertAlbumsBatch(albums: AlbumID3[]): void {
   });
 }
 
-export function upsertSongsBatch(songs: Child[]): void {
+export function upsertSongsBatch(
+  songs: Child[],
+  targetTable: string = "songs",
+): void {
   if (songs.length === 0) return;
   const db = getDb();
 
   db.withTransactionSync(() => {
     const stmt = db.prepareSync(`
-      INSERT INTO songs (
+      INSERT INTO ${targetTable} (
         id, parent, isDir, title, album,
         albumId, artist, artistId, track, year,
         genre, genres, coverArt, size, contentType,
@@ -568,12 +583,15 @@ export function upsertSongsBatch(songs: Child[]): void {
   });
 }
 
-export function upsertPlaylistsBatch(playlists: Playlist[]): void {
+export function upsertPlaylistsBatch(
+  playlists: Playlist[],
+  targetTable: string = "playlists",
+): void {
   if (playlists.length === 0) return;
   const db = getDb();
   db.withTransactionSync(() => {
     const stmt = db.prepareSync(`
-      INSERT OR REPLACE INTO playlists (
+      INSERT OR REPLACE INTO ${targetTable} (
         id, name, comment, owner, public, songCount, duration, created, changed, coverArt, readOnly, validUntil
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
@@ -600,6 +618,78 @@ export function upsertPlaylistsBatch(playlists: Playlist[]): void {
       stmt.finalizeSync();
     }
   });
+}
+
+export function beginSyncStaging(): void {
+  const db = getDb();
+  db.execSync(`
+    DROP TABLE IF EXISTS temp.artists_staging;
+    DROP TABLE IF EXISTS temp.albums_staging;
+    DROP TABLE IF EXISTS temp.songs_staging;
+    DROP TABLE IF EXISTS temp.playlists_staging;
+    ${createLibraryTablesSql("temp.", "_staging")}
+  `);
+}
+
+export function clearSyncStaging(): void {
+  const db = getDb();
+  db.execSync(`
+    DROP TABLE IF EXISTS temp.artists_staging;
+    DROP TABLE IF EXISTS temp.albums_staging;
+    DROP TABLE IF EXISTS temp.songs_staging;
+    DROP TABLE IF EXISTS temp.playlists_staging;
+  `);
+}
+
+export function commitSyncStaging(options: {
+  syncPlaylists: boolean;
+  lastScan?: string;
+  lastSyncedAt?: string;
+}): string[] {
+  const db = getDb();
+  const deletedIds = new Set<string>();
+
+  db.withTransactionSync(() => {
+    const cachedRemoved = db.getAllSync<{ songId: string }>(
+      "SELECT songId FROM song_cache WHERE songId NOT IN (SELECT id FROM temp.songs_staging)",
+    );
+    for (const row of cachedRemoved) {
+      deletedIds.add(row.songId);
+    }
+
+    const queuedRemoved = db.getAllSync<{ songId: string }>(
+      "SELECT songId FROM download_queue WHERE songId NOT IN (SELECT id FROM temp.songs_staging)",
+    );
+    for (const row of queuedRemoved) {
+      deletedIds.add(row.songId);
+    }
+
+    db.execSync(`
+      DELETE FROM artists;
+      INSERT INTO artists SELECT * FROM temp.artists_staging;
+      DELETE FROM albums;
+      INSERT INTO albums SELECT * FROM temp.albums_staging;
+      DELETE FROM songs;
+      INSERT INTO songs SELECT * FROM temp.songs_staging;
+    `);
+
+    if (options.syncPlaylists) {
+      db.execSync(`
+        DELETE FROM playlists;
+        INSERT INTO playlists SELECT * FROM temp.playlists_staging;
+      `);
+    }
+
+    if (options.lastScan) {
+      setSyncMeta("lastScan", options.lastScan);
+    }
+    if (options.lastSyncedAt) {
+      setSyncMeta("lastSyncedAt", options.lastSyncedAt);
+    }
+  });
+
+  clearSyncStaging();
+  return Array.from(deletedIds);
 }
 
 export function getLocalCounts(): Search3Counts {
