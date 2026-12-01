@@ -20,7 +20,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
     - [ ] create new playlist dialog.
     - [x] "add to playlist" from song menus across player and library.
     - [ ] skip duplicates option in "add to playlist" / "add songs" checklists (surface already-present indicator once `lib-2` playlist track caching lands).
-    - [ ] remove songs from a playlist.
+    - [x] remove songs from a playlist.
     - [x] reorder songs within a playlist (`updatePlaylist`).
     - [ ] edit playlist metadata (`name`, `comment`, `public` visibility) in edit playlist screen.
     - [ ] delete playlist.

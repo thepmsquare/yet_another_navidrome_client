@@ -450,4 +450,90 @@ describe("PlaylistEditScreen", () => {
       component.unmount();
     });
   });
+
+  it("removes a track via rightActions and saves removal via updatePlaylist", async () => {
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistEditScreen />);
+    });
+
+    const { IconButton } = require("react-native-paper");
+    const removeBtn = component.root
+      .findAllByType(IconButton)
+      .find(
+        (b: any) => b.props.accessibilityLabel === "remove playlist track 1",
+      );
+    expect(removeBtn).toBeDefined();
+
+    renderer.act(() => {
+      removeBtn.props.onPress();
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const saveAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "save changes");
+    expect(saveAction.props.disabled).toBe(false);
+
+    await renderer.act(async () => {
+      await saveAction.props.onPress();
+    });
+
+    expect(updatePlaylist).toHaveBeenCalledWith({
+      playlistId: "playlist-1",
+      songIndexToRemove: [0, 1],
+      songIdToAdd: ["song-11"],
+    });
+    expect(mockBack).toHaveBeenCalled();
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("allows removing the only track from a 1-track playlist", async () => {
+    (getPlaylist as jest.Mock).mockResolvedValue({
+      ...mockPlaylist,
+      songCount: 1,
+      entry: [mockSongs[0]],
+    });
+
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistEditScreen />);
+    });
+
+    const { IconButton } = require("react-native-paper");
+    const removeBtn = component.root
+      .findAllByType(IconButton)
+      .find(
+        (b: any) => b.props.accessibilityLabel === "remove playlist track 1",
+      );
+    expect(removeBtn).toBeDefined();
+
+    renderer.act(() => {
+      removeBtn.props.onPress();
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const saveAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "save changes");
+    expect(saveAction.props.disabled).toBe(false);
+
+    await renderer.act(async () => {
+      await saveAction.props.onPress();
+    });
+
+    expect(updatePlaylist).toHaveBeenCalledWith({
+      playlistId: "playlist-1",
+      songIndexToRemove: [0],
+      songIdToAdd: [],
+    });
+    expect(mockBack).toHaveBeenCalled();
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
 });

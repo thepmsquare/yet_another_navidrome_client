@@ -7,6 +7,7 @@ import {
   Button,
   Dialog,
   FAB,
+  IconButton,
   Portal,
   Surface,
   Text,
@@ -30,6 +31,7 @@ import { showSnackbar } from "@/services/snackbar";
 import { playlistDetailStyles } from "@/stylesheets";
 import { Child, Playlist, SongCacheRow, useAppTheme } from "@/types";
 import { isPlaylistReadOnly } from "@/utils/playlist";
+import { triggerHapticSelection } from "@/utils/haptics";
 import { spacing } from "@/utils/spacing";
 
 export default function PlaylistEditScreen() {
@@ -168,6 +170,11 @@ export default function PlaylistEditScreen() {
     setDraftSongs((prev) => [...prev, ...added]);
   }, []);
 
+  const handleRemoveSong = useCallback((removeIndex: number) => {
+    triggerHapticSelection();
+    setDraftSongs((prev) => prev.filter((_, idx) => idx !== removeIndex));
+  }, []);
+
   const handleSave = useCallback(async () => {
     if (!playlist || !canEdit || saving) return;
 
@@ -272,6 +279,19 @@ export default function PlaylistEditScreen() {
                 showDuration
                 showMoreButton={false}
                 leftActions={canReorder ? dragHandle : undefined}
+                rightActions={
+                  canEdit ? (
+                    <IconButton
+                      icon="close"
+                      size={20}
+                      iconColor={theme.colors.error}
+                      accessibilityLabel={`remove ${item.title || "track"}`.toLowerCase()}
+                      disabled={saving}
+                      style={styles.removeButton}
+                      onPress={() => handleRemoveSong(index)}
+                    />
+                  ) : undefined
+                }
                 onPress={() => {}}
                 getArtUrl={getArtUrl}
                 initialCacheEntry={cacheEntries.get(item.id) ?? null}
@@ -356,5 +376,8 @@ const styles = StyleSheet.create({
   fab: {
     position: "absolute",
     right: spacing.md,
+  },
+  removeButton: {
+    margin: 0,
   },
 });
