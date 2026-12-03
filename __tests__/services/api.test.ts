@@ -3,6 +3,7 @@ import {
   client_app_sync,
   computePlaylistReorderUpdate,
   createPlaylist,
+  deletePlaylist,
   getCoverArtBaseUrl,
   getCoverArtUrl,
   getPlaylist,
@@ -92,6 +93,7 @@ jest.mock("@/services/db", () => ({
   upsertAlbumsBatch: jest.fn(),
   upsertArtistsBatch: jest.fn(),
   upsertPlaylistsBatch: jest.fn(),
+  deletePlaylistById: jest.fn(),
   upsertSongsBatch: jest.fn(),
   getDb: jest.fn(() => ({
     withTransactionSync: jest.fn((cb: () => void) => cb()),
@@ -1800,6 +1802,52 @@ describe("api service", () => {
       const result = await createPlaylist({ name: "Legacy" });
       expect(result).toBeNull();
       expect(db.upsertPlaylistsBatch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("deletePlaylist", () => {
+    it("should throw error if playlistId is missing", async () => {
+      await expect(deletePlaylist("")).rejects.toThrow(
+        "playlistId is required",
+      );
+    });
+
+    it("should POST deletePlaylist.view, delete from sqlite, and return true", async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          "subsonic-response": { status: "ok", version: "1.16.1" },
+        }),
+      });
+
+      const result = await deletePlaylist("pl-1");
+
+      expect(result).toBe(true);
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining(
+          "https://music.example.com/rest/deletePlaylist.view?",
+        ),
+        expect.objectContaining({ method: "POST" }),
+      );
+      const [calledUrl] = (global.fetch as jest.Mock).mock.calls[0];
+      expect(calledUrl).toContain("id=pl-1");
+      expect(db.deletePlaylistById).toHaveBeenCalledWith("pl-1");
+    });
+
+    it("should throw on failed subsonic response without deleting locally", async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          "subsonic-response": {
+            status: "failed",
+            version: "1.16.1",
+            error: { code: 50, message: "not authorized" },
+          },
+        }),
+      });
+
+      await expect(deletePlaylist("pl-1")).rejects.toThrow("not authorized");
+      expect(db.deletePlaylistById).not.toHaveBeenCalled();
     });
   });
 });

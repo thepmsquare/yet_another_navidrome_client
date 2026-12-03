@@ -15,6 +15,7 @@ export interface PlaylistRowProps {
   playlist: Playlist;
   onPress?: () => void;
   onLongPress?: () => void;
+  onDeleted?: (playlistId: string) => void;
   getArtUrl?: ((id?: string | null) => string | null) | null;
   showMoreButton?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -25,6 +26,7 @@ export function PlaylistRow({
   playlist,
   onPress,
   onLongPress,
+  onDeleted,
   getArtUrl: propGetArtUrl,
   showMoreButton = true,
   style,
@@ -181,6 +183,7 @@ export function PlaylistRow({
           onDismiss={handleDismissMenu}
           playlist={playlist}
           getArtUrl={getArtUrl}
+          onDeleted={onDeleted}
         />
       ) : null}
     </>

@@ -20,6 +20,7 @@ import { SongRow } from "@/components/SongRow";
 import { usePlayerOverlay } from "@/contexts/PlayerOverlayContext";
 import {
   computePlaylistReorderUpdate,
+  deletePlaylist,
   getCoverArtBaseUrl,
   getPlaylist,
   getStoredCredentials,
@@ -56,6 +57,8 @@ export default function PlaylistEditScreen() {
   const [saving, setSaving] = useState<boolean>(false);
   const [addSongsVisible, setAddSongsVisible] = useState<boolean>(false);
   const [discardDialogVisible, setDiscardDialogVisible] = useState<boolean>(false);
+  const [deleteDialogVisible, setDeleteDialogVisible] = useState<boolean>(false);
+  const [deleting, setDeleting] = useState<boolean>(false);
   const allowExitRef = useRef(false);
   const [currentUsername, setCurrentUsername] = useState<string | null>(null);
   const [cacheEntries] = useState<Map<string, SongCacheRow>>(() =>
@@ -160,6 +163,22 @@ export default function PlaylistEditScreen() {
     router.back();
   }, [router]);
 
+  const handleConfirmDelete = useCallback(async () => {
+    if (!playlist || !canEdit || deleting) return;
+    setDeleting(true);
+    try {
+      await deletePlaylist(playlist.id);
+      setDeleteDialogVisible(false);
+      allowExitRef.current = true;
+      router.replace("/(main)/library/playlists");
+    } catch (err) {
+      console.error("failed to delete playlist:", err);
+      showSnackbar("failed to delete playlist");
+    } finally {
+      setDeleting(false);
+    }
+  }, [canEdit, deleting, playlist, router]);
+
   const existingSongIds = useMemo(
     () => new Set(draftSongs.map((s) => s.id)),
     [draftSongs],
@@ -216,10 +235,16 @@ export default function PlaylistEditScreen() {
           accessibilityLabel="cancel edit"
         />
         <Appbar.Content title="edit playlist" />
-        {saving ? (
+        {saving || deleting ? (
           <ActivityIndicator size="small" style={{ marginRight: 16 }} />
         ) : (
           <>
+            <Appbar.Action
+              icon="delete-outline"
+              onPress={() => setDeleteDialogVisible(true)}
+              disabled={loading || !canEdit}
+              accessibilityLabel="delete playlist"
+            />
             <Appbar.Action
               icon="playlist-plus"
               onPress={() => setAddSongsVisible(true)}
@@ -364,6 +389,38 @@ export default function PlaylistEditScreen() {
               accessibilityLabel="save from dialog"
             >
               save
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        <Dialog
+          visible={deleteDialogVisible}
+          onDismiss={() => {
+            if (!deleting) setDeleteDialogVisible(false);
+          }}
+        >
+          <Dialog.Title>delete playlist</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">
+              {`are you sure you want to delete "${playlist?.name ?? "this playlist"}"? this cannot be undone.`}
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button
+              onPress={() => setDeleteDialogVisible(false)}
+              disabled={deleting}
+              accessibilityLabel="cancel delete playlist"
+            >
+              cancel
+            </Button>
+            <Button
+              onPress={handleConfirmDelete}
+              loading={deleting}
+              disabled={deleting}
+              textColor={theme.colors.error}
+              accessibilityLabel="confirm delete playlist"
+            >
+              delete
             </Button>
           </Dialog.Actions>
         </Dialog>

@@ -2,6 +2,7 @@ import {
   beginSyncStaging,
   clearSyncStaging,
   commitSyncStaging,
+  deletePlaylistById,
   getAlbumById,
   getDb,
   getLocalCounts,
@@ -856,6 +857,41 @@ export async function createPlaylist(
 
   upsertPlaylistsBatch([created]);
   return created;
+}
+
+export async function deletePlaylist(playlistId: string): Promise<boolean> {
+  if (!playlistId || typeof playlistId !== "string" || playlistId.trim() === "") {
+    throw new Error("playlistId is required");
+  }
+
+  const creds = await getStoredCredentials();
+  const restBase = getRestBaseUrl(creds.serverUrl);
+  const authQuery = await buildAuthParams(creds);
+
+  const url = `${restBase}/deletePlaylist.view?${authQuery}&id=${encodeURIComponent(playlistId)}`;
+  const response = await fetch(url, {
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `deletePlaylist request failed with status ${response.status}`,
+    );
+  }
+
+  const data = await response.json();
+  const parsed = subsonicResponseWrapperSchema.safeParse(data);
+  if (!parsed.success) {
+    throw new Error("failed to parse deletePlaylist response");
+  }
+
+  const res = parsed.data["subsonic-response"];
+  if (res.status !== "ok") {
+    throw new Error(res.error?.message || "deletePlaylist failed");
+  }
+
+  deletePlaylistById(playlistId);
+  return true;
 }
 
 export function computePlaylistReorderUpdate(

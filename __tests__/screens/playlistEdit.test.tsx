@@ -41,6 +41,7 @@ jest.mock("react-native-gesture-handler", () => {
 import PlaylistEditScreen from "@/app/(main)/library/playlist/edit/[id]";
 import { DraggableList } from "@/components/DraggableList";
 import {
+  deletePlaylist,
   getCoverArtBaseUrl,
   getPlaylist,
   getStoredCredentials,
@@ -51,10 +52,12 @@ import { showSnackbar } from "@/services/snackbar";
 import { Child, Playlist } from "@/types";
 
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({
     back: mockBack,
+    replace: mockReplace,
   }),
   useNavigation: () => ({
     addListener: jest.fn(() => () => {}),
@@ -89,6 +92,7 @@ jest.mock("@/services/api", () => {
     getPlaylist: jest.fn(),
     getStoredCredentials: jest.fn(),
     updatePlaylist: jest.fn(),
+    deletePlaylist: jest.fn(),
     computePlaylistReorderUpdate: actual.computePlaylistReorderUpdate,
   };
 });
@@ -163,6 +167,7 @@ describe("PlaylistEditScreen", () => {
       entry: mockSongs,
     });
     (updatePlaylist as jest.Mock).mockResolvedValue(true);
+    (deletePlaylist as jest.Mock).mockResolvedValue(true);
   });
 
   it("disables save and shows owner message when user does not own playlist", async () => {
@@ -216,7 +221,7 @@ describe("PlaylistEditScreen", () => {
       cancelAction.props.onPress();
     });
 
-    const dialog = component.root.findByType(Dialog);
+    const dialog = component.root.findAllByType(Dialog)[0];
     expect(dialog.props.visible).toBe(true);
     expect(mockBack).not.toHaveBeenCalled();
 
@@ -531,6 +536,40 @@ describe("PlaylistEditScreen", () => {
       songIdToAdd: [],
     });
     expect(mockBack).toHaveBeenCalled();
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("prompts confirmation and deletes playlist from edit screen", async () => {
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistEditScreen />);
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const deleteAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "delete playlist");
+    expect(deleteAction).toBeDefined();
+
+    renderer.act(() => {
+      deleteAction.props.onPress();
+    });
+
+    const confirmBtn = component.root.findAll(
+      (node: any) =>
+        typeof node.props?.onPress === "function" &&
+        node.props?.accessibilityLabel === "confirm delete playlist",
+    )[0];
+
+    await renderer.act(async () => {
+      await confirmBtn.props.onPress();
+    });
+
+    expect(deletePlaylist).toHaveBeenCalledWith("playlist-1");
+    expect(mockReplace).toHaveBeenCalledWith("/(main)/library/playlists");
 
     renderer.act(() => {
       component.unmount();

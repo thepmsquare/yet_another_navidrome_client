@@ -197,7 +197,11 @@ export default function PlaylistsScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <PlaylistRow playlist={item} getArtUrl={getArtUrl} />
+          <PlaylistRow
+            playlist={item}
+            getArtUrl={getArtUrl}
+            onDeleted={() => setPlaylists(getAllPlaylists())}
+          />
         )}
       />
 

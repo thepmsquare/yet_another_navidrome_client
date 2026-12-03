@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   Avatar,
+  Button,
+  Dialog,
   IconButton,
   Modal,
   Portal,
@@ -12,7 +14,11 @@ import {
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { getPlaylist, getStoredCredentials } from "@/services/api";
+import {
+  deletePlaylist,
+  getPlaylist,
+  getStoredCredentials,
+} from "@/services/api";
 import { addToQueue, playPlaylist } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
 import { Playlist, useAppTheme } from "@/types";
@@ -26,6 +32,7 @@ export interface PlaylistContextMenuModalProps {
   playlist: Playlist | null;
   getArtUrl?: ((id?: string | null) => string | null) | null;
   onGoToPlaylist?: (playlistId: string) => void;
+  onDeleted?: (playlistId: string) => void;
 }
 
 export function PlaylistContextMenuModal({
@@ -34,11 +41,14 @@ export function PlaylistContextMenuModal({
   playlist,
   getArtUrl,
   onGoToPlaylist,
+  onDeleted,
 }: PlaylistContextMenuModalProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [currentUsername, setCurrentUsername] = useState<string | null>(null);
+  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     getStoredCredentials()
@@ -128,6 +138,34 @@ export function PlaylistContextMenuModal({
     });
   }, [playlist, onDismiss, router]);
 
+  const handleOpenDeleteDialog = useCallback(() => {
+    if (!playlist) return;
+    triggerHapticSelection();
+    setDeleteDialogVisible(true);
+  }, [playlist]);
+
+  const handleCloseDeleteDialog = useCallback(() => {
+    if (deleting) return;
+    setDeleteDialogVisible(false);
+    onDismiss();
+  }, [deleting, onDismiss]);
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (!playlist || deleting) return;
+    setDeleting(true);
+    try {
+      await deletePlaylist(playlist.id);
+      setDeleteDialogVisible(false);
+      onDismiss();
+      onDeleted?.(playlist.id);
+    } catch (err) {
+      console.error("failed to delete playlist:", err);
+      showSnackbar("failed to delete playlist");
+    } finally {
+      setDeleting(false);
+    }
+  }, [deleting, onDeleted, onDismiss, playlist]);
+
   if (!playlist) return null;
 
   const smart = isSmartPlaylist(playlist);
@@ -143,7 +181,7 @@ export function PlaylistContextMenuModal({
   return (
     <Portal>
       <Modal
-        visible={visible}
+        visible={visible && !deleteDialogVisible}
         onDismiss={onDismiss}
         style={styles.modalRoot}
         contentContainerStyle={[
@@ -299,29 +337,80 @@ export function PlaylistContextMenuModal({
         </TouchableRipple>
 
         {canEdit && (
-          <TouchableRipple
-            onPress={handleEditPlaylist}
-            accessibilityRole="button"
-            accessibilityLabel="edit playlist"
-            style={styles.menuItem}
-          >
-            <View style={styles.menuItemRow}>
-              <IconButton
-                icon="pencil"
-                size={24}
-                iconColor={theme.colors.onSurface}
-                style={styles.menuIcon}
-              />
-              <Text
-                variant="bodyLarge"
-                style={[styles.menuLabel, { color: theme.colors.onSurface }]}
-              >
-                edit
-              </Text>
-            </View>
-          </TouchableRipple>
+          <>
+            <TouchableRipple
+              onPress={handleEditPlaylist}
+              accessibilityRole="button"
+              accessibilityLabel="edit playlist"
+              style={styles.menuItem}
+            >
+              <View style={styles.menuItemRow}>
+                <IconButton
+                  icon="pencil"
+                  size={24}
+                  iconColor={theme.colors.onSurface}
+                  style={styles.menuIcon}
+                />
+                <Text
+                  variant="bodyLarge"
+                  style={[styles.menuLabel, { color: theme.colors.onSurface }]}
+                >
+                  edit
+                </Text>
+              </View>
+            </TouchableRipple>
+
+            <TouchableRipple
+              onPress={handleOpenDeleteDialog}
+              accessibilityRole="button"
+              accessibilityLabel="delete playlist"
+              style={styles.menuItem}
+            >
+              <View style={styles.menuItemRow}>
+                <IconButton
+                  icon="delete-outline"
+                  size={24}
+                  iconColor={theme.colors.error}
+                  style={styles.menuIcon}
+                />
+                <Text
+                  variant="bodyLarge"
+                  style={[styles.menuLabel, { color: theme.colors.error }]}
+                >
+                  delete
+                </Text>
+              </View>
+            </TouchableRipple>
+          </>
         )}
       </Modal>
+
+      <Dialog visible={deleteDialogVisible} onDismiss={handleCloseDeleteDialog}>
+        <Dialog.Title>delete playlist</Dialog.Title>
+        <Dialog.Content>
+          <Text variant="bodyMedium">
+            {`are you sure you want to delete "${playlist.name}"? this cannot be undone.`}
+          </Text>
+        </Dialog.Content>
+        <Dialog.Actions>
+          <Button
+            onPress={handleCloseDeleteDialog}
+            disabled={deleting}
+            accessibilityLabel="cancel delete playlist"
+          >
+            cancel
+          </Button>
+          <Button
+            onPress={handleConfirmDelete}
+            loading={deleting}
+            disabled={deleting}
+            textColor={theme.colors.error}
+            accessibilityLabel="confirm delete playlist"
+          >
+            delete
+          </Button>
+        </Dialog.Actions>
+      </Dialog>
     </Portal>
   );
 }

@@ -849,6 +849,11 @@ export function getPlaylistById(id: string): Playlist | null {
   return row ? mapPlaylistRow(row) : null;
 }
 
+export function deletePlaylistById(id: string): void {
+  const db = getDb();
+  db.runSync("DELETE FROM playlists WHERE id = ?", [id]);
+}
+
 export function getArtistById(id: string): ArtistID3 | null {
   const db = getDb();
   return db.getFirstSync<ArtistID3>("SELECT * FROM artists WHERE id = ?", [id]);

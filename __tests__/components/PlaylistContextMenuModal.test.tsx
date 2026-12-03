@@ -2,7 +2,7 @@ import React from "react";
 import renderer from "react-test-renderer";
 
 import { PlaylistContextMenuModal } from "@/components/PlaylistContextMenuModal";
-import { getPlaylist, getStoredCredentials } from "@/services/api";
+import { deletePlaylist, getPlaylist, getStoredCredentials } from "@/services/api";
 import { addToQueue, playPlaylist } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
 import { Playlist } from "@/types";
@@ -33,6 +33,7 @@ jest.mock("expo-image", () => ({
 }));
 
 jest.mock("@/services/api", () => ({
+  deletePlaylist: jest.fn(),
   getPlaylist: jest.fn(),
   getStoredCredentials: jest.fn(),
 }));
@@ -75,6 +76,7 @@ describe("PlaylistContextMenuModal", () => {
       name: "classic rock",
       entry: mockSongs,
     });
+    (deletePlaylist as jest.Mock).mockResolvedValue(true);
   });
 
   it("plays playlist songs when play action is pressed", async () => {
@@ -217,5 +219,42 @@ describe("PlaylistContextMenuModal", () => {
       accessibilityLabel: "edit playlist",
     });
     expect(editBtns.length).toBe(0);
+  });
+
+  it("confirms and deletes playlist for owner, calling onDeleted", async () => {
+    const handleDismiss = jest.fn();
+    const handleDeleted = jest.fn();
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(
+        <PlaylistContextMenuModal
+          visible={true}
+          onDismiss={handleDismiss}
+          onDeleted={handleDeleted}
+          playlist={{ ...mockPlaylist, owner: "admin" }}
+        />,
+      );
+    });
+
+    const deleteBtn = component.root.findByProps({
+      accessibilityLabel: "delete playlist",
+    });
+    renderer.act(() => {
+      deleteBtn.props.onPress();
+    });
+
+    const confirmBtn = component.root.findAll(
+      (node: any) =>
+        typeof node.props?.onPress === "function" &&
+        node.props?.accessibilityLabel === "confirm delete playlist",
+    )[0];
+
+    await renderer.act(async () => {
+      await confirmBtn.props.onPress();
+    });
+
+    expect(deletePlaylist).toHaveBeenCalledWith("pl-1");
+    expect(handleDismiss).toHaveBeenCalled();
+    expect(handleDeleted).toHaveBeenCalledWith("pl-1");
   });
 });

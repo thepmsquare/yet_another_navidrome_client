@@ -1,5 +1,16 @@
 # changelog
 
+## unreleased
+
+### user release notes
+
+- add delete playlist option with confirmation dialog in playlist menu and edit screen.
+
+### internal notes
+
+- add deletePlaylist in services/api.ts and deletePlaylistById in services/db.ts.
+- add owner-gated delete confirmation dialogs in PlaylistContextMenuModal and PlaylistEditScreen.
+
 ## 2.45.0+94
 
 ### user release notes

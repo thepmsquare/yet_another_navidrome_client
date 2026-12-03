@@ -23,7 +23,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
     - [x] remove songs from a playlist.
     - [x] reorder songs within a playlist (`updatePlaylist`).
     - [ ] edit playlist metadata (`name`, `comment`, `public` visibility) in edit playlist screen.
-    - [ ] delete playlist.
+    - [x] delete playlist.
 
 - [ ] **playlist details local caching** (`lib-2`)
   - **context:** [`app/(main)/library/playlist/[id].tsx`](<./app/(main)/library/playlist/[id].tsx>) fetches songs from the network on every open.
