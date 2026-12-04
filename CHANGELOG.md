@@ -5,11 +5,13 @@
 ### user release notes
 
 - add delete playlist option with confirmation dialog in playlist menu and edit screen.
+- add editing playlist name, comment, and public visibility in edit playlist screen.
 
 ### internal notes
 
 - add deletePlaylist in services/api.ts and deletePlaylistById in services/db.ts.
 - add owner-gated delete confirmation dialogs in PlaylistContextMenuModal and PlaylistEditScreen.
+- add name, comment, and public metadata editing to PlaylistEditScreen with dirty-state tracking and SQLite upsert on save.
 
 ## 2.45.0+94
 

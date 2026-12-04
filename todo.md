@@ -22,7 +22,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
     - [ ] skip duplicates option in "add to playlist" / "add songs" checklists (surface already-present indicator once `lib-2` playlist track caching lands).
     - [x] remove songs from a playlist.
     - [x] reorder songs within a playlist (`updatePlaylist`).
-    - [ ] edit playlist metadata (`name`, `comment`, `public` visibility) in edit playlist screen.
+    - [x] edit playlist metadata (`name`, `comment`, `public` visibility) in edit playlist screen.
     - [x] delete playlist.
 
 - [ ] **playlist details local caching** (`lib-2`)

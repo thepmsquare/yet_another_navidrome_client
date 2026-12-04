@@ -10,7 +10,9 @@ import {
   IconButton,
   Portal,
   Surface,
+  Switch,
   Text,
+  TextInput,
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -26,7 +28,11 @@ import {
   getStoredCredentials,
   updatePlaylist,
 } from "@/services/api";
-import { getAllSongCacheEntries, getPlaylistById } from "@/services/db";
+import {
+  getAllSongCacheEntries,
+  getPlaylistById,
+  upsertPlaylistsBatch,
+} from "@/services/db";
 import { usePlayerState } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
 import { playlistDetailStyles } from "@/stylesheets";
@@ -50,6 +56,22 @@ export default function PlaylistEditScreen() {
 
   const [playlist, setPlaylist] = useState<Playlist | null>(() =>
     id ? getPlaylistById(id) : null,
+  );
+  const [originalName, setOriginalName] = useState<string>(
+    () => playlist?.name ?? "",
+  );
+  const [originalComment, setOriginalComment] = useState<string>(
+    () => playlist?.comment ?? "",
+  );
+  const [originalPublic, setOriginalPublic] = useState<boolean>(
+    () => Boolean(playlist?.public),
+  );
+  const [draftName, setDraftName] = useState<string>(() => playlist?.name ?? "");
+  const [draftComment, setDraftComment] = useState<string>(
+    () => playlist?.comment ?? "",
+  );
+  const [draftPublic, setDraftPublic] = useState<boolean>(() =>
+    Boolean(playlist?.public),
   );
   const [originalSongs, setOriginalSongs] = useState<Child[]>([]);
   const [draftSongs, setDraftSongs] = useState<Child[]>([]);
@@ -83,7 +105,16 @@ export default function PlaylistEditScreen() {
       getPlaylist(id)
         .then((fullPlaylist) => {
           const entries = fullPlaylist.entry ?? [];
+          const nextName = fullPlaylist.name ?? "";
+          const nextComment = fullPlaylist.comment ?? "";
+          const nextPublic = Boolean(fullPlaylist.public);
           setPlaylist(fullPlaylist);
+          setOriginalName(nextName);
+          setOriginalComment(nextComment);
+          setOriginalPublic(nextPublic);
+          setDraftName(nextName);
+          setDraftComment(nextComment);
+          setDraftPublic(nextPublic);
           setOriginalSongs(entries);
           setDraftSongs(entries);
         })
@@ -127,14 +158,27 @@ export default function PlaylistEditScreen() {
     [],
   );
 
-  const hasUnsavedChanges = useMemo(
+  const trimmedDraftName = draftName.trim();
+  const trimmedDraftComment = draftComment.trim();
+  const isNameValid = trimmedDraftName.length > 0;
+
+  const trackDiff = useMemo(
     () =>
       computePlaylistReorderUpdate(
         originalSongs.map((s) => s.id),
         draftSongs.map((s) => s.id),
-      ) !== null,
+      ),
     [draftSongs, originalSongs],
   );
+
+  const hasMetadataChanges = Boolean(
+    playlist &&
+      (trimmedDraftName !== originalName ||
+        trimmedDraftComment !== originalComment ||
+        draftPublic !== originalPublic),
+  );
+
+  const hasUnsavedChanges = Boolean(trackDiff !== null || hasMetadataChanges);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener("beforeRemove", (e: any) => {
@@ -195,14 +239,9 @@ export default function PlaylistEditScreen() {
   }, []);
 
   const handleSave = useCallback(async () => {
-    if (!playlist || !canEdit || saving) return;
+    if (!playlist || !canEdit || saving || !isNameValid) return;
 
-    const diff = computePlaylistReorderUpdate(
-      originalSongs.map((s) => s.id),
-      draftSongs.map((s) => s.id),
-    );
-
-    if (!diff) {
+    if (!trackDiff && !hasMetadataChanges) {
       allowExitRef.current = true;
       router.back();
       return;
@@ -212,18 +251,50 @@ export default function PlaylistEditScreen() {
     try {
       await updatePlaylist({
         playlistId: playlist.id,
-        songIndexToRemove: diff.songIndexToRemove,
-        songIdToAdd: diff.songIdToAdd,
+        name: trimmedDraftName !== originalName ? trimmedDraftName : undefined,
+        comment:
+          trimmedDraftComment !== originalComment
+            ? trimmedDraftComment
+            : undefined,
+        public: draftPublic !== originalPublic ? draftPublic : undefined,
+        songIndexToRemove: trackDiff?.songIndexToRemove,
+        songIdToAdd: trackDiff?.songIdToAdd,
       });
+
+      if (hasMetadataChanges) {
+        upsertPlaylistsBatch([
+          {
+            ...playlist,
+            name: trimmedDraftName,
+            comment: trimmedDraftComment || null,
+            public: draftPublic,
+          },
+        ]);
+      }
+
       allowExitRef.current = true;
       router.back();
     } catch (err) {
       console.error("failed to update playlist:", err);
-      showSnackbar("failed to update playlist order");
+      showSnackbar("failed to update playlist");
     } finally {
       setSaving(false);
     }
-  }, [canEdit, draftSongs, originalSongs, playlist, router, saving]);
+  }, [
+    canEdit,
+    draftPublic,
+    hasMetadataChanges,
+    isNameValid,
+    originalComment,
+    originalName,
+    originalPublic,
+    playlist,
+    router,
+    saving,
+    trackDiff,
+    trimmedDraftComment,
+    trimmedDraftName,
+  ]);
 
   return (
     <Surface style={playlistDetailStyles.page}>
@@ -254,7 +325,7 @@ export default function PlaylistEditScreen() {
             <Appbar.Action
               icon="check"
               onPress={handleSave}
-              disabled={loading || !canEdit || !hasUnsavedChanges}
+              disabled={loading || !canEdit || !hasUnsavedChanges || !isNameValid}
               accessibilityLabel="save changes"
             />
           </>
@@ -278,10 +349,6 @@ export default function PlaylistEditScreen() {
             only the playlist owner can edit this playlist
           </Text>
         </View>
-      ) : draftSongs.length === 0 ? (
-        <View style={playlistDetailStyles.emptyContainer}>
-          <Text variant="bodyLarge">no tracks found in playlist</Text>
-        </View>
       ) : (
         <ScrollView
           contentContainerStyle={[
@@ -289,40 +356,84 @@ export default function PlaylistEditScreen() {
             { paddingBottom: insets.bottom + 96 + miniPlayerOffset },
           ]}
         >
-          <DraggableList
-            data={draftSongs}
-            keyExtractor={(item, index) => `${item.id}-${index}`}
-            estimatedItemHeight={64}
-            disabled={saving || !canReorder}
-            onReorder={handleReorderDraft}
-            renderItem={({ item, index, dragHandle }) => (
-              <SongRow
-                song={item}
-                index={index}
-                showTrackNumber
-                trackNumber={index + 1}
-                showDuration
-                showMoreButton={false}
-                leftActions={canReorder ? dragHandle : undefined}
-                rightActions={
-                  canEdit ? (
-                    <IconButton
-                      icon="close"
-                      size={20}
-                      iconColor={theme.colors.error}
-                      accessibilityLabel={`remove ${item.title || "track"}`.toLowerCase()}
-                      disabled={saving}
-                      style={styles.removeButton}
-                      onPress={() => handleRemoveSong(index)}
-                    />
-                  ) : undefined
-                }
-                onPress={() => {}}
-                getArtUrl={getArtUrl}
-                initialCacheEntry={cacheEntries.get(item.id) ?? null}
+          <View style={styles.metadataContainer}>
+            <TextInput
+              mode="outlined"
+              label="name"
+              value={draftName}
+              onChangeText={setDraftName}
+              disabled={saving}
+              accessibilityLabel="playlist name"
+            />
+            <TextInput
+              mode="outlined"
+              label="comment (optional)"
+              value={draftComment}
+              onChangeText={setDraftComment}
+              disabled={saving}
+              multiline
+              numberOfLines={2}
+              accessibilityLabel="playlist comment"
+            />
+            <View style={styles.publicRow}>
+              <Text
+                variant="bodyMedium"
+                style={{ color: theme.colors.onSurface }}
+              >
+                public playlist
+              </Text>
+              <Switch
+                value={draftPublic}
+                onValueChange={(val) => {
+                  triggerHapticSelection();
+                  setDraftPublic(val);
+                }}
+                disabled={saving}
+                accessibilityLabel="public playlist"
               />
-            )}
-          />
+            </View>
+          </View>
+
+          {draftSongs.length === 0 ? (
+            <View style={playlistDetailStyles.emptyContainer}>
+              <Text variant="bodyLarge">no tracks found in playlist</Text>
+            </View>
+          ) : (
+            <DraggableList
+              data={draftSongs}
+              keyExtractor={(item, index) => `${item.id}-${index}`}
+              estimatedItemHeight={64}
+              disabled={saving || !canReorder}
+              onReorder={handleReorderDraft}
+              renderItem={({ item, index, dragHandle }) => (
+                <SongRow
+                  song={item}
+                  index={index}
+                  showTrackNumber
+                  trackNumber={index + 1}
+                  showDuration
+                  showMoreButton={false}
+                  leftActions={canReorder ? dragHandle : undefined}
+                  rightActions={
+                    canEdit ? (
+                      <IconButton
+                        icon="close"
+                        size={20}
+                        iconColor={theme.colors.error}
+                        accessibilityLabel={`remove ${item.title || "track"}`.toLowerCase()}
+                        disabled={saving}
+                        style={styles.removeButton}
+                        onPress={() => handleRemoveSong(index)}
+                      />
+                    ) : undefined
+                  }
+                  onPress={() => {}}
+                  getArtUrl={getArtUrl}
+                  initialCacheEntry={cacheEntries.get(item.id) ?? null}
+                />
+              )}
+            />
+          )}
         </ScrollView>
       )}
 
@@ -430,6 +541,18 @@ export default function PlaylistEditScreen() {
 }
 
 const styles = StyleSheet.create({
+  metadataContainer: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+  },
+  publicRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: spacing.xs,
+  },
   fab: {
     position: "absolute",
     right: spacing.md,

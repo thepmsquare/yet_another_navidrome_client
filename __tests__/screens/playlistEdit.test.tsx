@@ -47,7 +47,7 @@ import {
   getStoredCredentials,
   updatePlaylist,
 } from "@/services/api";
-import { getPlaylistById } from "@/services/db";
+import { getPlaylistById, upsertPlaylistsBatch } from "@/services/db";
 import { showSnackbar } from "@/services/snackbar";
 import { Child, Playlist } from "@/types";
 
@@ -102,6 +102,7 @@ jest.mock("@/services/db", () => ({
   getAllSongCacheEntries: jest.fn(() => new Map()),
   getAllSongs: jest.fn(() => []),
   searchSongs: jest.fn(() => []),
+  upsertPlaylistsBatch: jest.fn(),
 }));
 
 jest.mock("@/components/AddSongsToPlaylistModal", () => ({
@@ -304,9 +305,7 @@ describe("PlaylistEditScreen", () => {
       await saveAction.props.onPress();
     });
 
-    expect(showSnackbar).toHaveBeenCalledWith(
-      "failed to update playlist order",
-    );
+    expect(showSnackbar).toHaveBeenCalledWith("failed to update playlist");
     expect(mockBack).not.toHaveBeenCalled();
 
     renderer.act(() => {
@@ -570,6 +569,61 @@ describe("PlaylistEditScreen", () => {
 
     expect(deletePlaylist).toHaveBeenCalledWith("playlist-1");
     expect(mockReplace).toHaveBeenCalledWith("/(main)/library/playlists");
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("edits playlist metadata (name, comment, public) and saves via updatePlaylist + upsertPlaylistsBatch", async () => {
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistEditScreen />);
+    });
+
+    const nameInput = component.root.findByProps({
+      accessibilityLabel: "playlist name",
+    });
+    const commentInput = component.root.findByProps({
+      accessibilityLabel: "playlist comment",
+    });
+    const publicSwitch = component.root.findByProps({
+      accessibilityLabel: "public playlist",
+    });
+
+    renderer.act(() => {
+      nameInput.props.onChangeText("Renamed Mix");
+      commentInput.props.onChangeText("updated notes");
+      publicSwitch.props.onValueChange(true);
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const saveAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "save changes");
+    expect(saveAction.props.disabled).toBe(false);
+
+    await renderer.act(async () => {
+      await saveAction.props.onPress();
+    });
+
+    expect(updatePlaylist).toHaveBeenCalledWith({
+      playlistId: "playlist-1",
+      name: "Renamed Mix",
+      comment: "updated notes",
+      public: true,
+      songIndexToRemove: undefined,
+      songIdToAdd: undefined,
+    });
+    expect(upsertPlaylistsBatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        id: "playlist-1",
+        name: "Renamed Mix",
+        comment: "updated notes",
+        public: true,
+      }),
+    ]);
+    expect(mockBack).toHaveBeenCalled();
 
     renderer.act(() => {
       component.unmount();
