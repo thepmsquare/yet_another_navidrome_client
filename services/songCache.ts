@@ -25,6 +25,7 @@ import {
   getAutoCacheMaxBytes,
   getAutoCacheSongIds,
   getAutoCacheTotalSize,
+  getCachedSongCoverArtTargets,
   getDownloadWifiOnlySetting,
   getLeastRecentlyUsedAutoCacheEntries,
   getSongById,
@@ -133,7 +134,7 @@ export function notifySongCacheUpdated(
 
 export async function deleteSongFromCache(songId: string): Promise<void> {
   const song = getSongById(songId);
-  const coverArtId = song?.coverArt || song?.id;
+  const coverArtId = song?.coverArt || song?.albumId || song?.id;
 
   const entry = getSongCacheEntry(songId);
   if (entry?.filePath) {
@@ -162,6 +163,7 @@ export async function deleteSongFromCache(songId: string): Promise<void> {
 async function cacheSongCoverArt(
   song: { coverArt?: string | null; albumId?: string | null; id: string },
   signal?: AbortSignal,
+  force: boolean = false,
 ): Promise<string | null> {
   const coverArtId = song.coverArt || song.albumId || song.id;
   if (!coverArtId) {
@@ -172,10 +174,62 @@ async function cacheSongCoverArt(
     if (!coverUrl) {
       return null;
     }
-    return await saveCoverArt(coverArtId, coverUrl, signal);
+    return force
+      ? await saveCoverArt(coverArtId, coverUrl, signal, true)
+      : await saveCoverArt(coverArtId, coverUrl, signal);
   } catch (error) {
     console.warn("failed to cache cover art for song:", song.id, error);
     return null;
+  }
+}
+
+export async function refreshCachedCoverArtForAllSongs(
+  signal?: AbortSignal,
+): Promise<void> {
+  const targets = getCachedSongCoverArtTargets();
+  const uniqueIds = Array.from(
+    new Set(
+      targets
+        .map((song) => song.coverArt || song.albumId || song.id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  let failedCount = 0;
+  const batchSize = 5;
+  for (let i = 0; i < uniqueIds.length; i += batchSize) {
+    if (signal?.aborted) {
+      break;
+    }
+    const batch = uniqueIds.slice(i, i + batchSize);
+    const results = await Promise.allSettled(
+      batch.map(async (coverArtId) => {
+        if (signal?.aborted) {
+          return;
+        }
+        // Re-check in case the song was deleted while refresh was running
+        if (!isCoverArtUsedByOtherCachedSongs(coverArtId)) {
+          return;
+        }
+        const coverUrl = await getCoverArtUrl(coverArtId, 600);
+        if (!coverUrl) {
+          throw new Error(`missing cover art url for ${coverArtId}`);
+        }
+        const saved = await saveCoverArt(coverArtId, coverUrl, signal, true);
+        if (!saved) {
+          throw new Error(`failed to save cover art for ${coverArtId}`);
+        }
+      }),
+    );
+    for (const result of results) {
+      if (result.status === "rejected") {
+        failedCount++;
+      }
+    }
+  }
+
+  if (failedCount > 0) {
+    console.warn(`failed to refresh ${failedCount} cached cover art item(s)`);
   }
 }
 
@@ -630,7 +684,7 @@ export async function autoCacheSong(songId: string): Promise<void> {
           console.error("failed to delete evicted auto-cache file:", e);
         }
         const victimSong = getSongById(victim.songId);
-        const victimCoverId = victimSong?.coverArt || victimSong?.id;
+        const victimCoverId = victimSong?.coverArt || victimSong?.albumId || victimSong?.id;
         deleteSongCacheEntry(victim.songId);
         if (victimCoverId && !isCoverArtUsedByOtherCachedSongs(victimCoverId)) {
           deleteCachedCoverArt(victimCoverId);
@@ -701,6 +755,11 @@ export async function reconcileNativeAutoCache(
     return;
   }
 
+  const reconciledCoverSongs = new Map<
+    string,
+    { coverArt?: string | null; albumId?: string | null; id: string }
+  >();
+
   for (const item of items) {
     const songId = item.mediaId;
     if (!songId) continue;
@@ -730,7 +789,7 @@ export async function reconcileNativeAutoCache(
                 console.error("failed to delete evicted auto-cache file:", e);
               }
               const victimSong = getSongById(victim.songId);
-              const victimCoverId = victimSong?.coverArt || victimSong?.id;
+              const victimCoverId = victimSong?.coverArt || victimSong?.albumId || victimSong?.id;
               deleteSongCacheEntry(victim.songId);
               if (victimCoverId && !isCoverArtUsedByOtherCachedSongs(victimCoverId)) {
                 deleteCachedCoverArt(victimCoverId);
@@ -750,7 +809,10 @@ export async function reconcileNativeAutoCache(
             if (inserted) {
               const song = getSongById(songId);
               if (song) {
-                cacheSongCoverArt(song).catch(() => {});
+                const coverKey = song.coverArt || song.albumId || song.id;
+                if (coverKey && !reconciledCoverSongs.has(coverKey)) {
+                  reconciledCoverSongs.set(coverKey, song);
+                }
               }
               const entry = getSongCacheEntry(songId);
               if (entry) {
@@ -775,6 +837,14 @@ export async function reconcileNativeAutoCache(
     } catch (err) {
       console.error("failed fallback auto-cache for track:", songId, err);
     }
+  }
+
+  if (reconciledCoverSongs.size > 0) {
+    await Promise.allSettled(
+      Array.from(reconciledCoverSongs.values()).map((song) =>
+        cacheSongCoverArt(song).catch(() => {}),
+      ),
+    );
   }
 }
 
@@ -818,7 +888,7 @@ export async function clearAllAutoCachedSongs(): Promise<void> {
   for (const songId of autoSongIds) {
     try {
       const song = getSongById(songId);
-      const coverArtId = song?.coverArt || song?.id;
+      const coverArtId = song?.coverArt || song?.albumId || song?.id;
       if (coverArtId && !isCoverArtUsedByOtherCachedSongs(coverArtId)) {
         deleteCachedCoverArt(coverArtId);
       }

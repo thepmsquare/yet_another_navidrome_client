@@ -13,7 +13,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -41,19 +40,26 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaStyleNotificationHelper
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
-import android.util.LruCache
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.model.GlideUrl
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
-import kotlin.math.min
+import java.net.URLEncoder
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
 
 @OptIn(UnstableApi::class)
 class AudioPlaybackService : MediaSessionService() {
@@ -101,9 +107,11 @@ class AudioPlaybackService : MediaSessionService() {
   private var currentTitle: String = ""
   private var currentArtist: String = ""
   private var currentAlbum: String = ""
-  private var currentArtworkUrl: String? = null
-  private var currentArtworkBitmap: Bitmap? = null
+  @Volatile private var currentArtworkUrl: String? = null
+  @Volatile private var currentArtworkBitmap: Bitmap? = null
   private var artworkLoadJob: Job? = null
+  private val autoCacheJobs = ConcurrentHashMap<String, Job>()
+  private val coverArtLocks = ConcurrentHashMap<String, Any>()
   private var currentRepeatMode: String = "off"
   private var currentPlaybackSpeed: Float = 1.0f
 
@@ -119,6 +127,8 @@ class AudioPlaybackService : MediaSessionService() {
   private val pendingAutoCacheTracks = java.util.Collections.synchronizedList(mutableListOf<Map<String, Any>>())
   private val mediaStreamUrls = java.util.Collections.synchronizedMap(mutableMapOf<String, String>())
   private val mediaSuffixes = java.util.Collections.synchronizedMap(mutableMapOf<String, String>())
+  private val mediaArtworkUrls = java.util.Collections.synchronizedMap(mutableMapOf<String, String>())
+  private val mediaCoverArtIds = java.util.Collections.synchronizedMap(mutableMapOf<String, String>())
   private var isSleepTimerActive = false
   private var sleepTimerTargetElapsedRealtime: Long = 0L
   private var sleepTimerFadeDurationMs: Long = 0L
@@ -190,12 +200,6 @@ class AudioPlaybackService : MediaSessionService() {
 
     private var instance: AudioPlaybackService? = null
 
-    private val artworkMemoryCache = object : LruCache<String, Bitmap>(25) {
-      override fun sizeOf(key: String, bitmap: Bitmap): Int {
-        return 1
-      }
-    }
-
     fun getInstance(): AudioPlaybackService? = instance
 
     fun startService(context: Context) {
@@ -213,6 +217,16 @@ class AudioPlaybackService : MediaSessionService() {
     instance = this
     setupPlayer()
     setupReceiver()
+    scope.launch(Dispatchers.IO) {
+      try {
+        val legacyDir = File(cacheDir, "artwork_cache")
+        if (legacyDir.exists()) {
+          legacyDir.deleteRecursively()
+        }
+      } catch (_: Exception) {
+        // Ignore legacy cleanup errors
+      }
+    }
   }
 
   override fun onBind(intent: Intent?): IBinder? {
@@ -679,27 +693,31 @@ class AudioPlaybackService : MediaSessionService() {
   }
 
   fun loadOrUpdateArtwork(artworkUrl: String?) {
-    val cachedBitmap = if (!artworkUrl.isNullOrBlank()) artworkMemoryCache.get(artworkUrl) else null
-    currentArtworkBitmap = cachedBitmap
+    artworkLoadJob?.cancel()
+    currentArtworkBitmap = null
 
-    if (!artworkUrl.isNullOrBlank()) {
-      artworkLoadJob?.cancel()
-      if (cachedBitmap != null) {
-        updateNotification()
-      } else {
-        artworkLoadJob = scope.launch {
-          try {
-            loadArtwork(artworkUrl)
-          } catch (e: Exception) {
-            android.util.Log.w(TAG, "Failed to load artwork: ${e.message}")
-            mainHandler.post {
-              updateNotification()
-            }
+    if (artworkUrl.isNullOrBlank()) {
+      updateNotification()
+      return
+    }
+
+    val mediaId = player?.currentMediaItem?.mediaId
+    val coverArtId = mediaId?.let { mediaCoverArtIds[it] }
+
+    artworkLoadJob = scope.launch {
+      try {
+        loadArtwork(artworkUrl, coverArtId)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        android.util.Log.w(TAG, "Failed to load artwork: ${e.message}")
+        if (isActive && currentArtworkUrl == artworkUrl) {
+          currentArtworkBitmap = null
+          mainHandler.post {
+            updateNotification()
           }
         }
       }
-    } else {
-      updateNotification()
     }
   }
 
@@ -711,12 +729,19 @@ class AudioPlaybackService : MediaSessionService() {
     val artist = itemMap["artist"] as? String ?: ""
     val album = itemMap["album"] as? String ?: ""
     val artworkUrl = itemMap["artworkUrl"] as? String
+    val coverArtId = itemMap["coverArtId"] as? String
 
     if (mediaId.isNotEmpty()) {
       if (url.isNotEmpty()) {
         mediaStreamUrls[mediaId] = url
       }
       mediaSuffixes[mediaId] = suffix
+      if (!artworkUrl.isNullOrBlank()) {
+        mediaArtworkUrls[mediaId] = artworkUrl
+      }
+      if (!coverArtId.isNullOrBlank()) {
+        mediaCoverArtIds[mediaId] = coverArtId
+      }
     }
 
     val mediaMetadata = MediaMetadata.Builder()
@@ -833,6 +858,16 @@ class AudioPlaybackService : MediaSessionService() {
 
   fun clearPlaylist() {
     val p = player ?: return
+    artworkLoadJob?.cancel()
+    currentArtworkUrl = null
+    currentArtworkBitmap = null
+    autoCacheJobs.values.forEach { it.cancel() }
+    autoCacheJobs.clear()
+    mediaStreamUrls.clear()
+    mediaSuffixes.clear()
+    mediaArtworkUrls.clear()
+    mediaCoverArtIds.clear()
+    pendingAutoCacheTracks.clear()
     p.clearMediaItems()
     stopForegroundService()
     releaseMediaSession()
@@ -915,8 +950,92 @@ class AudioPlaybackService : MediaSessionService() {
 
     val suffix = mediaSuffixes[mediaId] ?: "mp3"
 
-    scope.launch(Dispatchers.IO) {
-      downloadTrackToAutoCache(mediaId, streamUrl, suffix)
+    autoCacheJobs[mediaId]?.cancel()
+    val job = scope.launch(Dispatchers.IO) {
+      try {
+        downloadCoverArtToCacheIfNeeded(mediaId)
+        downloadTrackToAutoCache(mediaId, streamUrl, suffix)
+      } finally {
+        autoCacheJobs.remove(mediaId)
+      }
+    }
+    autoCacheJobs[mediaId] = job
+  }
+
+  private fun getCoverFileName(coverArtId: String): String {
+    val encoded = URLEncoder.encode(coverArtId, "UTF-8")
+      .replace("+", "%20")
+      .replace("%21", "!")
+      .replace("%27", "'")
+      .replace("%28", "(")
+      .replace("%29", ")")
+      .replace("%7E", "~")
+    val safeId = encoded.replace(Regex("[%*:?\"<>|/\\\\]"), "_")
+    return "$safeId.jpg"
+  }
+
+  private fun downloadCoverArtToCacheIfNeeded(mediaId: String) {
+    val coverArtId = mediaCoverArtIds[mediaId] ?: return
+    val artworkUrl = mediaArtworkUrls[mediaId] ?: return
+    if (!artworkUrl.startsWith("http://") && !artworkUrl.startsWith("https://")) {
+      return
+    }
+
+    val lock = coverArtLocks.computeIfAbsent(coverArtId) { Any() }
+    synchronized(lock) {
+      var connection: HttpURLConnection? = null
+      var tempFile: File? = null
+      try {
+        val coverDir = File(filesDir, "cover-cache")
+        if (!coverDir.exists()) {
+          coverDir.mkdirs()
+        }
+
+        val fileName = getCoverFileName(coverArtId)
+        val destFile = File(coverDir, fileName)
+        if (destFile.exists() && destFile.length() > 0) {
+          return
+        }
+
+        tempFile = File(coverDir, "$fileName.native-${UUID.randomUUID()}.tmp")
+        val url = URL(artworkUrl)
+        connection = (url.openConnection() as HttpURLConnection).apply {
+          connectTimeout = 10000
+          readTimeout = 15000
+          instanceFollowRedirects = true
+          requestMethod = "GET"
+          connect()
+        }
+
+        val responseCode = connection.responseCode
+        val contentType = connection.contentType?.lowercase() ?: ""
+        if (responseCode in 200..299 && contentType.startsWith("image/")) {
+          connection.inputStream.use { input ->
+            FileOutputStream(tempFile).use { output ->
+              input.copyTo(output)
+            }
+          }
+          if (tempFile.exists() && tempFile.length() > 0) {
+            if (!tempFile.renameTo(destFile)) {
+              tempFile.delete()
+            }
+          } else {
+            tempFile.delete()
+          }
+        } else {
+          try {
+            connection.errorStream?.close()
+          } catch (_: Exception) {}
+          tempFile.delete()
+        }
+      } catch (e: Exception) {
+        android.util.Log.w(TAG, "Native cover art auto-cache error for $mediaId: ${e.message}")
+        try {
+          tempFile?.delete()
+        } catch (_: Exception) {}
+      } finally {
+        connection?.disconnect()
+      }
     }
   }
 
@@ -1438,110 +1557,52 @@ class AudioPlaybackService : MediaSessionService() {
     }
   }
 
-  private fun getArtworkCacheDir(): File {
-    val dir = File(cacheDir, "artwork_cache")
-    if (!dir.exists()) {
-      dir.mkdirs()
+  private suspend fun loadArtwork(artworkUrl: String, coverArtId: String? = null) {
+    val localCoverFile = if (!coverArtId.isNullOrBlank()) {
+      File(File(filesDir, "cover-cache"), getCoverFileName(coverArtId)).takeIf {
+        it.exists() && it.length() > 0
+      }
+    } else {
+      null
     }
-    return dir
-  }
 
-  private fun getArtworkCacheFile(url: String): File {
-    val hash = MessageDigest.getInstance("MD5")
-      .digest(url.toByteArray())
-      .joinToString("") { "%02x".format(it) }
-    return File(getArtworkCacheDir(), "$hash.img")
-  }
-
-  private suspend fun loadArtwork(artworkUrl: String) {
-    try {
-      var bitmap = artworkMemoryCache.get(artworkUrl)
-
-      if (bitmap == null) {
-        val cacheFile = getArtworkCacheFile(artworkUrl)
-        val bytes: ByteArray = if (cacheFile.exists() && cacheFile.length() > 0) {
-          try {
-            cacheFile.readBytes()
-          } catch (e: Exception) {
-            android.util.Log.w(TAG, "Error reading artwork from disk cache: ${e.message}")
-            ByteArray(0)
-          }
-        } else {
-          ByteArray(0)
-        }
-
-        val finalBytes: ByteArray = if (bytes.isNotEmpty()) {
-          bytes
-        } else {
-          val fetchedBytes = if (artworkUrl.startsWith("file:") || artworkUrl.startsWith("content:")) {
-            val uri = Uri.parse(artworkUrl)
-            contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
-          } else {
-            val connection = URL(artworkUrl).openConnection()
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-            connection.getInputStream().use { it.readBytes() }
-          }
-
-          if (fetchedBytes.isNotEmpty()) {
-            try {
-              cacheFile.writeBytes(fetchedBytes)
-            } catch (e: Exception) {
-              android.util.Log.w(TAG, "Error writing artwork to disk cache: ${e.message}")
-            }
-          }
-          fetchedBytes
-        }
-
-        if (finalBytes.isNotEmpty()) {
-          val options = BitmapFactory.Options().apply {
-            inJustDecodeBounds = true
-          }
-          BitmapFactory.decodeByteArray(finalBytes, 0, finalBytes.size, options)
-
-          val inSampleSize = calculateInSampleSize(
-            options.outWidth,
-            options.outHeight,
-            MAX_ARTWORK_SIZE,
-            MAX_ARTWORK_SIZE
-          )
-
-          options.inJustDecodeBounds = false
-          options.inSampleSize = inSampleSize
-
-          val decoded = BitmapFactory.decodeByteArray(finalBytes, 0, finalBytes.size, options)
-          if (decoded != null) {
-            artworkMemoryCache.put(artworkUrl, decoded)
-            bitmap = decoded
-          }
+    val model: Any = when {
+      localCoverFile != null -> localCoverFile
+      !coverArtId.isNullOrBlank() &&
+        (artworkUrl.startsWith("http://") || artworkUrl.startsWith("https://")) -> {
+        object : GlideUrl(artworkUrl) {
+          override fun getCacheKey(): String = "$coverArtId-300"
         }
       }
+      else -> artworkUrl
+    }
 
-      if (bitmap != null && currentArtworkUrl == artworkUrl) {
-        currentArtworkBitmap = bitmap
-        mainHandler.post {
-          updateNotification()
+    val future = Glide.with(applicationContext)
+      .asBitmap()
+      .load(model)
+      .override(MAX_ARTWORK_SIZE, MAX_ARTWORK_SIZE)
+      .submit()
+
+    val bitmap = try {
+      suspendCancellableCoroutine<Bitmap?> { cont ->
+        cont.invokeOnCancellation { future.cancel(true) }
+        val copied = runCatching { future.get(8, TimeUnit.SECONDS) }
+          .getOrNull()
+          ?.let { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }
+        if (cont.isActive) {
+          cont.resume(copied)
         }
       }
-    } catch (e: Exception) {
-      android.util.Log.e(TAG, "Artwork loading error: ${e.message}", e)
-      throw e
+    } finally {
+      Glide.with(applicationContext).clear(future)
     }
-  }
 
-  private fun calculateInSampleSize(
-    srcWidth: Int,
-    srcHeight: Int,
-    reqWidth: Int,
-    reqHeight: Int
-  ): Int {
-    var inSampleSize = 1
-    if (srcHeight > reqHeight || srcWidth > reqWidth) {
-      val heightRatio = srcHeight / reqHeight
-      val widthRatio = srcWidth / reqWidth
-      inSampleSize = min(heightRatio, widthRatio)
+    if (currentArtworkUrl == artworkUrl) {
+      currentArtworkBitmap = bitmap
+      mainHandler.post {
+        updateNotification()
+      }
     }
-    return inSampleSize
   }
 
   private fun releasePlayer() {

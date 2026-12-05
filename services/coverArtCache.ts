@@ -45,10 +45,52 @@ export function isCoverArtCached(coverArtId?: string | null): boolean {
   return getCachedCoverArtUri(coverArtId) !== null;
 }
 
+export function getArtCacheKey(
+  entity: { coverArt?: string | null; albumId?: string | null; id?: string | null } | null | undefined,
+  size: number = 300,
+): string | null {
+  const id = entity?.coverArt || entity?.albumId || entity?.id;
+  if (!id) {
+    return null;
+  }
+  return `${id}-${size}`;
+}
+
+function isLikelyImageBytes(bytes: Uint8Array): boolean {
+  if (bytes.length < 4) return false;
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true;
+  // PNG: 89 50 4E 47
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return true;
+  // GIF: 47 49 46 38
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return true;
+  // WebP: RIFF....WEBP
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return true;
+  }
+  // Reject obvious XML/JSON/HTML text error responses
+  const firstChar = bytes[0];
+  if (firstChar === 0x3c /* '<' */ || firstChar === 0x7b /* '{' */) {
+    return false;
+  }
+  return true;
+}
+
 export async function saveCoverArt(
   coverArtId: string,
   downloadUrl: string,
   signal?: AbortSignal,
+  force: boolean = false,
 ): Promise<string | null> {
   if (!coverArtId || !downloadUrl) {
     return null;
@@ -59,28 +101,53 @@ export async function saveCoverArt(
     coverDir.create({ idempotent: true });
   }
 
-  const destination = new File(coverDir, getCoverFileName(coverArtId));
-  if (destination.exists) {
+  const fileName = getCoverFileName(coverArtId);
+  const destination = new File(coverDir, fileName);
+  if (!force && destination.exists) {
     return destination.uri;
   }
+
+  // Always download to a unique temp file first so partial/failed downloads
+  // never corrupt or delete existing offline artwork, and concurrent runs don't collide.
+  const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const tempFile = new File(coverDir, `${fileName}.js-${uniqueSuffix}.tmp`);
+  let moved = false;
 
   try {
     const downloadedFile = await File.downloadFileAsync(
       downloadUrl,
-      destination,
+      tempFile,
       {
         idempotent: true,
         signal,
       },
     );
-    return downloadedFile.uri || destination.uri;
-  } catch (error) {
-    try {
-      if (destination.exists) {
-        destination.delete();
+
+    if (typeof (downloadedFile as any)?.size === "number" && (downloadedFile as any).size === 0) {
+      throw new Error("downloaded cover art is empty");
+    }
+    if (typeof (downloadedFile as any)?.bytes === "function") {
+      const bytes: Uint8Array = await (downloadedFile as any).bytes();
+      if (!isLikelyImageBytes(bytes)) {
+        throw new Error("downloaded cover art is not a valid image");
       }
-    } catch {
-      // Ignore deletion error
+    }
+
+    if (destination.exists) {
+      destination.delete();
+    }
+    tempFile.move(destination);
+    moved = true;
+    return destination.uri;
+  } catch {
+    if (!moved) {
+      try {
+        if (tempFile.exists) {
+          tempFile.delete();
+        }
+      } catch {
+        // Ignore deletion error
+      }
     }
     return null;
   }

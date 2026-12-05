@@ -6,12 +6,16 @@
 
 - add delete playlist option with confirmation dialog in playlist menu and edit screen.
 - add editing playlist name, comment, and public visibility in edit playlist screen.
+- refresh cached artwork on force sync and clear image caches on logout.
+- save cover art reliably during background auto-caching.
 
 ### internal notes
 
 - add deletePlaylist in services/api.ts and deletePlaylistById in services/db.ts.
 - add owner-gated delete confirmation dialogs in PlaylistContextMenuModal and PlaylistEditScreen.
 - add name, comment, and public metadata editing to PlaylistEditScreen with dirty-state tracking and SQLite upsert on save.
+- clear expo-image disk/memory caches on client_app_sync(true) and logout, and refresh cover-cache atomically via temp files with image validation.
+- unify AudioPlaybackService notification artwork onto Glide (with copied bitmaps and shared GlideUrl cache keys), download cover-cache art during native background auto-caching, and align cacheKey usage in ModalArtViewer and PlaybackQueueView.
 
 ## 2.45.0+94
 

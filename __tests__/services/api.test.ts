@@ -51,6 +51,7 @@ jest.mock("@/services/player", () => ({
 jest.mock("@/services/songCache", () => ({
   clearAllCachedSongs: jest.fn(),
   deleteSongFromCache: jest.fn().mockResolvedValue(undefined),
+  refreshCachedCoverArtForAllSongs: jest.fn().mockResolvedValue(undefined),
 }));
 
 const mockStartSyncForegroundService = jest.fn();
@@ -828,7 +829,18 @@ describe("api service", () => {
           }),
         });
 
-      const { deleteSongFromCache } = require("@/services/songCache");
+      const {
+        deleteSongFromCache,
+        refreshCachedCoverArtForAllSongs,
+      } = require("@/services/songCache");
+      const { Image } = require("expo-image");
+      const clearDiskSpy = jest
+        .spyOn(Image, "clearDiskCache")
+        .mockResolvedValueOnce(true);
+      const clearMemorySpy = jest
+        .spyOn(Image, "clearMemoryCache")
+        .mockResolvedValueOnce(true);
+
       const res = await client_app_sync(true);
 
       expect(res.synced).toBe(true);
@@ -838,6 +850,12 @@ describe("api service", () => {
         lastSyncedAt: expect.any(String),
       });
       expect(deleteSongFromCache).toHaveBeenCalledWith("deleted-song-1");
+      expect(refreshCachedCoverArtForAllSongs).toHaveBeenCalled();
+      expect(clearDiskSpy).toHaveBeenCalled();
+      expect(clearMemorySpy).toHaveBeenCalled();
+
+      clearDiskSpy.mockRestore();
+      clearMemorySpy.mockRestore();
     });
   });
 

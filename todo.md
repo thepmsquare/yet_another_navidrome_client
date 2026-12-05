@@ -61,7 +61,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
   - **context:** [`client_app_sync()`](./services/api.ts) pulls the entire library each sync.
   - **task:** use `getScanStatus` / server scan timestamps to fetch only changed albums and tracks since the last sync.
 
-- [ ] **refresh expo-image cache on force sync** (`off-11`)
+- [x] **refresh expo-image cache on force sync** (`off-11`)
   - **context:** [`client_app_sync(true)`](./services/api.ts) triggered by `force sync` in [`app/(main)/sync.tsx`](<./app/(main)/sync.tsx>) does not currently call `Image.clearDiskCache()` or `Image.clearMemoryCache()`, so updated server artwork may stay stale.
   - **task:** clear `expo-image` disk and memory caches (and re-fetch any locally cached offline artwork) when running a force sync.
 

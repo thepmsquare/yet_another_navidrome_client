@@ -1,3 +1,5 @@
+import { Image } from "expo-image";
+
 import {
   beginSyncStaging,
   clearSyncStaging,
@@ -16,7 +18,10 @@ import {
   upsertPlaylistsBatch,
   upsertSongsBatch,
 } from "@/services/db";
-import { deleteSongFromCache } from "@/services/songCache";
+import {
+  deleteSongFromCache,
+  refreshCachedCoverArtForAllSongs,
+} from "@/services/songCache";
 import {
   AddSongToPlaylistsResult,
   AlbumID3,
@@ -573,6 +578,32 @@ export async function client_app_sync(
           } catch (error) {
             console.error("failed to clean up deleted cached song:", error);
           }
+        }
+      }
+
+      if (force) {
+        updateSyncProgress("syncing library", "refreshing cached artwork...", 0, 0);
+        const artRefreshController = new AbortController();
+        const artCancelSub = addSyncCancelListener(() => {
+          artRefreshController.abort();
+        });
+        try {
+          await refreshCachedCoverArtForAllSongs(artRefreshController.signal);
+        } catch (error) {
+          console.error("failed to refresh cached cover art:", error);
+        } finally {
+          artCancelSub.remove();
+        }
+
+        try {
+          await Image.clearDiskCache?.();
+        } catch (error) {
+          console.error("failed to clear image disk cache:", error);
+        }
+        try {
+          await Image.clearMemoryCache?.();
+        } catch (error) {
+          console.error("failed to clear image memory cache:", error);
         }
       }
 

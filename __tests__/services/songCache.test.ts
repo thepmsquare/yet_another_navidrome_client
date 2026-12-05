@@ -33,6 +33,7 @@ import {
   notifySongCacheProgress,
   notifySongCacheUpdated,
   resumePendingDownloadsAfterRestart,
+  refreshCachedCoverArtForAllSongs,
   subscribeCacheQueue,
   subscribeSongCache,
   subscribeSongCacheProgress,
@@ -89,6 +90,7 @@ jest.mock("@/services/db", () => ({
   getAutoCacheMaxBytes: jest.fn(() => 1024 * 1024 * 1024),
   getAutoCacheSongIds: jest.fn(() => []),
   getAutoCacheTotalSize: jest.fn(() => 0),
+  getCachedSongCoverArtTargets: jest.fn(() => []),
   getDownloadQueueState: jest.fn(() => ({ active: null, pending: [] })),
   getDownloadWifiOnlySetting: jest.fn(() => false),
   getLeastRecentlyUsedAutoCacheEntries: jest.fn(() => []),
@@ -1358,6 +1360,73 @@ describe("songCache service", () => {
       ]);
 
       expect(File.downloadFileAsync).toHaveBeenCalled();
+    });
+
+    it("awaits deduplicated cover art caching for newly reconciled tracks", async () => {
+      const {
+        getCachedSongCoverArtTargets,
+        insertSongCacheEntryIfNotExists,
+        getSongById,
+      } = require("@/services/db");
+      const { saveCoverArt } = require("@/services/coverArtCache");
+      const { getCoverArtUrl } = require("@/services/api");
+
+      (insertSongCacheEntryIfNotExists as jest.Mock).mockReturnValue(true);
+      (getSongById as jest.Mock).mockImplementation((id: string) => ({
+        id,
+        coverArt: "al-shared",
+        albumId: "al-shared",
+      }));
+      (getCoverArtUrl as jest.Mock).mockResolvedValue("https://example.com/shared.jpg");
+      (saveCoverArt as jest.Mock).mockResolvedValue("file:///cover-cache/al-shared.jpg");
+
+      await reconcileNativeAutoCache([
+        {
+          mediaId: "s-1",
+          index: 0,
+          timestamp: 1000,
+          status: "completed",
+          filePath: "file:///cache/auto/s-1.mp3",
+          fileSizeBytes: 1000,
+        },
+        {
+          mediaId: "s-2",
+          index: 1,
+          timestamp: 1001,
+          status: "completed",
+          filePath: "file:///cache/auto/s-2.mp3",
+          fileSizeBytes: 1000,
+        },
+      ]);
+
+      expect(saveCoverArt).toHaveBeenCalledTimes(1);
+      expect(getCachedSongCoverArtTargets).toBeDefined();
+    });
+  });
+
+  describe("refreshCachedCoverArtForAllSongs", () => {
+    it("deduplicates coverArtIds and refreshes with force=true", async () => {
+      const {
+        getCachedSongCoverArtTargets,
+        isCoverArtUsedByOtherCachedSongs,
+      } = require("@/services/db");
+      const { saveCoverArt } = require("@/services/coverArtCache");
+      const { getCoverArtUrl } = require("@/services/api");
+
+      (getCachedSongCoverArtTargets as jest.Mock).mockReturnValue([
+        { id: "s1", coverArt: "al-1", albumId: "al-1" },
+        { id: "s2", coverArt: "al-1", albumId: "al-1" },
+        { id: "s3", coverArt: null, albumId: "al-2" },
+      ]);
+      (isCoverArtUsedByOtherCachedSongs as jest.Mock).mockReturnValue(true);
+      (getCoverArtUrl as jest.Mock).mockImplementation(async (id: string) => `https://example.com/${id}.jpg`);
+      (saveCoverArt as jest.Mock).mockResolvedValue("file:///cover-cache/ok.jpg");
+
+      await refreshCachedCoverArtForAllSongs();
+
+      expect(saveCoverArt).toHaveBeenCalledTimes(2);
+      expect(saveCoverArt).toHaveBeenCalledWith("al-1", "https://example.com/al-1.jpg", undefined, true);
+      expect(saveCoverArt).toHaveBeenCalledWith("al-2", "https://example.com/al-2.jpg", undefined, true);
     });
   });
 });

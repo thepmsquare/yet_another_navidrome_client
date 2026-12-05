@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import * as SecureStore from "expo-secure-store";
 
 import { notifyAuthState } from "@/services/api";
@@ -19,6 +20,18 @@ export async function logout(): Promise<void> {
     await clearAllCachedSongs();
   } catch (error) {
     console.error("failed to clear song cache on logout:", error);
+  }
+
+  // 2b. Clear expo-image memory and disk caches
+  try {
+    await Image.clearDiskCache?.();
+  } catch (error) {
+    console.error("failed to clear image disk cache on logout:", error);
+  }
+  try {
+    await Image.clearMemoryCache?.();
+  } catch (error) {
+    console.error("failed to clear image memory cache on logout:", error);
   }
 
   // 3. Clear SQLite database tables, lyrics cache, and in-memory lyrics mode

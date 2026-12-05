@@ -216,6 +216,7 @@ async function buildPlaylistItem(song: Child): Promise<PlaylistItem> {
     artist: song.artist ?? undefined,
     album: song.album ?? undefined,
     artworkUrl: artworkUrl ?? undefined,
+    coverArtId: song.coverArt || song.albumId || song.id,
   };
 }
 
@@ -1007,6 +1008,7 @@ export async function playPlaylist(
           artist: song.artist ?? undefined,
           album: song.album ?? undefined,
           artworkUrl: artworkUrl ?? undefined,
+          coverArtId: song.coverArt || song.albumId || song.id,
           suffix: song.suffix ?? "mp3",
         };
       })

@@ -9,12 +9,36 @@ import { spacing } from "@/utils/spacing";
 export interface ModalArtViewerProps {
   isVisible: boolean;
   artUrl: string | null;
+  cacheKey?: string;
   onClose: () => void;
+}
+
+export function deriveArtCacheKey(artUrl: string): string {
+  const idMatch = /[?&]id=([^&]+)/.exec(artUrl);
+  const sizeMatch = /[?&]size=([^&]+)/.exec(artUrl);
+  if (idMatch) {
+    try {
+      const id = decodeURIComponent(idMatch[1]);
+      return sizeMatch ? `${id}-${sizeMatch[1]}` : id;
+    } catch {
+      return sizeMatch ? `${idMatch[1]}-${sizeMatch[1]}` : idMatch[1];
+    }
+  }
+  const fileMatch = /\/([^/?]+?)\.jpg$/i.exec(artUrl);
+  if (fileMatch) {
+    try {
+      return `${decodeURIComponent(fileMatch[1])}-600`;
+    } catch {
+      return `${fileMatch[1]}-600`;
+    }
+  }
+  return artUrl;
 }
 
 export function ModalArtViewer({
   isVisible,
   artUrl,
+  cacheKey,
   onClose,
 }: ModalArtViewerProps) {
   const insets = useSafeAreaInsets();
@@ -46,7 +70,7 @@ export function ModalArtViewer({
         >
           <View style={styles.imageWrapper}>
             <Image
-              source={{ uri: artUrl }}
+              source={{ uri: artUrl, cacheKey: cacheKey ?? deriveArtCacheKey(artUrl) }}
               style={styles.image}
               contentFit="contain"
               transition={200}

@@ -39,6 +39,7 @@ export interface PlaylistItem {
   artist?: string;
   album?: string;
   artworkUrl?: string | null;
+  coverArtId?: string | null;
   suffix?: string | null;
 }
 

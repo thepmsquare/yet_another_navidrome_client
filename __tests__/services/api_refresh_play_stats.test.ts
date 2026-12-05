@@ -50,6 +50,7 @@ jest.mock("@/services/db", () => ({
 
 jest.mock("@/services/songCache", () => ({
   deleteSongFromCache: jest.fn().mockResolvedValue(undefined),
+  refreshCachedCoverArtForAllSongs: jest.fn().mockResolvedValue(undefined),
 }));
 
 describe("refreshPlayStats and helpers", () => {

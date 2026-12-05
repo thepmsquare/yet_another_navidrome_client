@@ -886,8 +886,8 @@ describe("db service", () => {
       const result = isCoverArtUsedByOtherCachedSongs("al-1", "track-1");
       expect(result).toBe(true);
       expect(mockGetFirstSync).toHaveBeenCalledWith(
-        expect.stringContaining("WHERE (s.coverArt = ? OR s.id = ?) AND sc.songId != ?"),
-        ["al-1", "al-1", "track-1"],
+        expect.stringContaining("WHERE (s.coverArt = ? OR s.albumId = ? OR s.id = ?) AND sc.songId != ?"),
+        ["al-1", "al-1", "al-1", "track-1"],
       );
     });
 
@@ -896,8 +896,8 @@ describe("db service", () => {
       const result = isCoverArtUsedByOtherCachedSongs("al-unused");
       expect(result).toBe(false);
       expect(mockGetFirstSync).toHaveBeenCalledWith(
-        expect.stringContaining("WHERE (s.coverArt = ? OR s.id = ?)"),
-        ["al-unused", "al-unused"],
+        expect.stringContaining("WHERE (s.coverArt = ? OR s.albumId = ? OR s.id = ?)"),
+        ["al-unused", "al-unused", "al-unused"],
       );
     });
 

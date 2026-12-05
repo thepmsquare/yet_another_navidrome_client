@@ -3,6 +3,7 @@ import { Directory, File } from "expo-file-system";
 import {
   clearAllCachedCoverArt,
   deleteCachedCoverArt,
+  getArtCacheKey,
   getCachedCoverArtUri,
   getCoverCacheDirectory,
   getCoverFileName,
@@ -46,6 +47,10 @@ jest.mock("expo-file-system", () => {
   class MockFile {
     uri: string;
     delete = mockFileDelete;
+    move = jest.fn((dest: any) => {
+      mockFileExistsMap.set(dest.uri, true);
+      mockFileExistsMap.delete(this.uri);
+    });
     static downloadFileAsync = mockDownload;
     constructor(dirOrUri: any, name?: string) {
       if (name) {
@@ -170,6 +175,8 @@ describe("coverArtCache", () => {
     });
 
     it("downloads file and returns uri on success", async () => {
+      const dir = getCoverCacheDirectory();
+      const expectedUri = `${dir.uri}/${getCoverFileName("al-new")}`;
       (File.downloadFileAsync as jest.Mock).mockResolvedValueOnce({
         uri: "file:///test/downloaded.jpg",
       });
@@ -184,10 +191,10 @@ describe("coverArtCache", () => {
         expect.any(Object),
         { idempotent: true, signal: undefined },
       );
-      expect(result).toBe("file:///test/downloaded.jpg");
+      expect(result).toBe(expectedUri);
     });
 
-    it("cleans up destination file and returns null on download failure", async () => {
+    it("cleans up temp file and returns null on download failure", async () => {
       (File.downloadFileAsync as jest.Mock).mockImplementationOnce(
         async (_url, dest) => {
           mockFileExistsMap.set(dest.uri, true);
@@ -202,6 +209,65 @@ describe("coverArtCache", () => {
 
       expect(result).toBeNull();
       expect(mockFileDelete).toHaveBeenCalled();
+    });
+
+    it("re-downloads via temp file and replaces existing file when force is true", async () => {
+      const dir = getCoverCacheDirectory();
+      const expectedUri = `${dir.uri}/${getCoverFileName("al-force")}`;
+      mockFileExistsMap.set(expectedUri, true);
+
+      let capturedTargetUri = "";
+      (File.downloadFileAsync as jest.Mock).mockImplementationOnce(
+        async (_url, target) => {
+          capturedTargetUri = target.uri;
+          mockFileExistsMap.set(target.uri, true);
+          return { uri: target.uri };
+        },
+      );
+
+      const result = await saveCoverArt(
+        "al-force",
+        "https://example.com/art-new.jpg",
+        undefined,
+        true,
+      );
+
+      expect(capturedTargetUri).toContain(".tmp");
+      expect(capturedTargetUri).not.toBe(expectedUri);
+      expect(mockFileDelete).toHaveBeenCalled();
+      expect(result).toBe(expectedUri);
+    });
+
+    it("preserves existing file when force download fails", async () => {
+      const dir = getCoverCacheDirectory();
+      const expectedUri = `${dir.uri}/${getCoverFileName("al-preserve")}`;
+      mockFileExistsMap.set(expectedUri, true);
+
+      (File.downloadFileAsync as jest.Mock).mockImplementationOnce(
+        async (_url, target) => {
+          mockFileExistsMap.set(target.uri, true);
+          throw new Error("offline");
+        },
+      );
+
+      const result = await saveCoverArt(
+        "al-preserve",
+        "https://example.com/art-new.jpg",
+        undefined,
+        true,
+      );
+
+      expect(result).toBeNull();
+      expect(mockFileExistsMap.get(expectedUri)).toBe(true);
+    });
+  });
+
+  describe("getArtCacheKey", () => {
+    it("uses coverArt, albumId, then id with size", () => {
+      expect(getArtCacheKey({ coverArt: "c1", albumId: "a1", id: "s1" }, 300)).toBe("c1-300");
+      expect(getArtCacheKey({ coverArt: null, albumId: "a1", id: "s1" }, 120)).toBe("a1-120");
+      expect(getArtCacheKey({ coverArt: null, albumId: null, id: "s1" }, 600)).toBe("s1-600");
+      expect(getArtCacheKey(null, 300)).toBeNull();
     });
   });
 

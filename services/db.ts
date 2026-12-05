@@ -1090,18 +1090,35 @@ export function isCoverArtUsedByOtherCachedSongs(
     ? `SELECT COUNT(*) AS count 
        FROM song_cache sc 
        JOIN songs s ON sc.songId = s.id 
-       WHERE (s.coverArt = ? OR s.id = ?) AND sc.songId != ?`
+       WHERE (s.coverArt = ? OR s.albumId = ? OR s.id = ?) AND sc.songId != ?`
     : `SELECT COUNT(*) AS count 
        FROM song_cache sc 
        JOIN songs s ON sc.songId = s.id 
-       WHERE (s.coverArt = ? OR s.id = ?)`;
+       WHERE (s.coverArt = ? OR s.albumId = ? OR s.id = ?)`;
 
   const params = excludeSongId
-    ? [coverArtId, coverArtId, excludeSongId]
-    : [coverArtId, coverArtId];
+    ? [coverArtId, coverArtId, coverArtId, excludeSongId]
+    : [coverArtId, coverArtId, coverArtId];
 
   const row = db.getFirstSync<{ count: number }>(sql, params);
   return (row?.count ?? 0) > 0;
+}
+
+export function getCachedSongCoverArtTargets(): {
+  id: string;
+  coverArt: string | null;
+  albumId: string | null;
+}[] {
+  const db = getDb();
+  return db.getAllSync<{
+    id: string;
+    coverArt: string | null;
+    albumId: string | null;
+  }>(
+    `SELECT s.id, s.coverArt, s.albumId
+     FROM song_cache sc
+     JOIN songs s ON sc.songId = s.id`,
+  );
 }
 
 export function getAutoCacheMaxBytes(): number {

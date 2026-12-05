@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import * as SecureStore from "expo-secure-store";
 
 import { notifyAuthState } from "@/services/api";
@@ -39,11 +40,24 @@ describe("session service: logout", () => {
     jest.clearAllMocks();
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it("should reset player, clear song cache, clear lyrics cache, clear database, reset lyrics mode, delete keys, and notify auth", async () => {
+    const clearDiskSpy = jest
+      .spyOn(Image, "clearDiskCache")
+      .mockResolvedValueOnce(true);
+    const clearMemorySpy = jest
+      .spyOn(Image, "clearMemoryCache")
+      .mockResolvedValueOnce(true);
+
     await logout();
 
     expect(resetPlayer).toHaveBeenCalled();
     expect(clearAllCachedSongs).toHaveBeenCalled();
+    expect(clearDiskSpy).toHaveBeenCalled();
+    expect(clearMemorySpy).toHaveBeenCalled();
     expect(clearLyricsCache).toHaveBeenCalled();
     expect(clearDatabase).toHaveBeenCalled();
     expect(resetLyricsMode).toHaveBeenCalled();
@@ -73,6 +87,19 @@ describe("session service: logout", () => {
     });
 
     await expect(logout()).resolves.not.toThrow();
+    expect(notifyAuthState).toHaveBeenCalledWith(false);
+  });
+
+  it("should still clear memory cache if clearing disk cache fails", async () => {
+    jest
+      .spyOn(Image, "clearDiskCache")
+      .mockRejectedValueOnce(new Error("disk cache error"));
+    const clearMemorySpy = jest
+      .spyOn(Image, "clearMemoryCache")
+      .mockResolvedValueOnce(true);
+
+    await expect(logout()).resolves.not.toThrow();
+    expect(clearMemorySpy).toHaveBeenCalled();
     expect(notifyAuthState).toHaveBeenCalledWith(false);
   });
 });

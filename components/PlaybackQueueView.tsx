@@ -19,6 +19,7 @@ import {
 import { DraggableList } from "@/components/DraggableList";
 import { PlaybackQueueSongRow } from "@/components/PlaybackQueueSongRow";
 import { getCoverArtBaseUrl } from "@/services/api";
+import { getArtCacheKey } from "@/services/coverArtCache";
 import {
   clearQueue,
   moveQueueItem,
@@ -61,6 +62,7 @@ export function PlaybackQueueView({
     getCoverArtBaseUrl().then((fn) => {
       if (isMounted) setGetArtUrl(() => fn);
     });
+
     return () => {
       isMounted = false;
     };
@@ -133,6 +135,8 @@ export function PlaybackQueueView({
     const coverArt = activeSong?.coverArt || currentTrack?.coverArt;
     const artUrl = getArtUrl && coverArt ? getArtUrl(coverArt, 120) : null;
 
+    const artKey = getArtCacheKey(activeSong || currentTrack, 120);
+
     return (
       <View style={playbackQueueStyles.nowPlayingSection}>
         <Text
@@ -153,7 +157,7 @@ export function PlaybackQueueView({
         >
           {artUrl ? (
             <Image
-              source={{ uri: artUrl }}
+              source={{ uri: artUrl, cacheKey: artKey ?? undefined }}
               style={playbackQueueStyles.nowPlayingArt}
               contentFit="cover"
               cachePolicy="memory-disk"
