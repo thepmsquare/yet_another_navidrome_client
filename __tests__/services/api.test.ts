@@ -96,6 +96,10 @@ jest.mock("@/services/db", () => ({
   upsertPlaylistsBatch: jest.fn(),
   deletePlaylistById: jest.fn(),
   upsertSongsBatch: jest.fn(),
+  getAllPlaylists: jest.fn(() => []),
+  hasCachedPlaylistSongs: jest.fn(() => false),
+  copyPlaylistSongsToStaging: jest.fn(),
+  replacePlaylistSongs: jest.fn(),
   getDb: jest.fn(() => ({
     withTransactionSync: jest.fn((cb: () => void) => cb()),
   })),
@@ -1866,6 +1870,68 @@ describe("api service", () => {
 
       await expect(deletePlaylist("pl-1")).rejects.toThrow("not authorized");
       expect(db.deletePlaylistById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("getPlaylist", () => {
+    it("should fetch playlist and cache metadata and songs in sqlite", async () => {
+      const playlistResponse = {
+        id: "pl-1",
+        name: "Road Trip",
+        songCount: 2,
+        duration: 360,
+        entry: [
+          { id: "s-1", title: "Song One", artist: "Artist A", duration: 180 },
+          { id: "s-2", title: "Song Two", artist: "Artist B", duration: 180 },
+        ],
+      };
+
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          "subsonic-response": {
+            status: "ok",
+            version: "1.16.1",
+            playlist: playlistResponse,
+          },
+        }),
+      });
+
+      const result = await getPlaylist("pl-1");
+
+      expect(result).toEqual(playlistResponse);
+      expect(db.upsertPlaylistsBatch).toHaveBeenCalledWith([playlistResponse]);
+      expect(db.replacePlaylistSongs).toHaveBeenCalledWith(
+        "pl-1",
+        playlistResponse.entry,
+      );
+    });
+
+    it("should skip caching when skipCache is true", async () => {
+      const playlistResponse = {
+        id: "pl-1",
+        name: "Road Trip",
+        songCount: 1,
+        duration: 180,
+        entry: [{ id: "s-1", title: "Song One", artist: "Artist A", duration: 180 }],
+      };
+
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          "subsonic-response": {
+            status: "ok",
+            version: "1.16.1",
+            playlist: playlistResponse,
+          },
+        }),
+      });
+
+      const result = await getPlaylist("pl-1", { skipCache: true });
+
+      expect(result).toEqual(playlistResponse);
+      expect(db.upsertPlaylistsBatch).not.toHaveBeenCalled();
+      expect(db.replacePlaylistSongs).not.toHaveBeenCalled();
     });
   });
 });

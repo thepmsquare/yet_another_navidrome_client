@@ -31,6 +31,8 @@ import {
 import {
   getAllSongCacheEntries,
   getPlaylistById,
+  getPlaylistSongs,
+  replacePlaylistSongs,
   upsertPlaylistsBatch,
 } from "@/services/db";
 import { usePlayerState } from "@/services/player";
@@ -73,9 +75,13 @@ export default function PlaylistEditScreen() {
   const [draftPublic, setDraftPublic] = useState<boolean>(() =>
     Boolean(playlist?.public),
   );
-  const [originalSongs, setOriginalSongs] = useState<Child[]>([]);
-  const [draftSongs, setDraftSongs] = useState<Child[]>([]);
-  const [loading, setLoading] = useState<boolean>(() => Boolean(id));
+  const [originalSongs, setOriginalSongs] = useState<Child[]>(() =>
+    id ? getPlaylistSongs(id) : [],
+  );
+  const [draftSongs, setDraftSongs] = useState<Child[]>(() => originalSongs);
+  const [loading, setLoading] = useState<boolean>(
+    () => Boolean(id) && originalSongs.length === 0,
+  );
   const [saving, setSaving] = useState<boolean>(false);
   const [addSongsVisible, setAddSongsVisible] = useState<boolean>(false);
   const [discardDialogVisible, setDiscardDialogVisible] = useState<boolean>(false);
@@ -271,6 +277,9 @@ export default function PlaylistEditScreen() {
           },
         ]);
       }
+      if (trackDiff) {
+        replacePlaylistSongs(playlist.id, draftSongs);
+      }
 
       allowExitRef.current = true;
       router.back();
@@ -283,6 +292,7 @@ export default function PlaylistEditScreen() {
   }, [
     canEdit,
     draftPublic,
+    draftSongs,
     hasMetadataChanges,
     isNameValid,
     originalComment,

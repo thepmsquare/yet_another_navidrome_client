@@ -3,6 +3,7 @@ import renderer from "react-test-renderer";
 
 import { PlaylistContextMenuModal } from "@/components/PlaylistContextMenuModal";
 import { deletePlaylist, getPlaylist, getStoredCredentials } from "@/services/api";
+import { getPlaylistSongs } from "@/services/db";
 import { addToQueue, playPlaylist } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
 import { Playlist } from "@/types";
@@ -36,6 +37,10 @@ jest.mock("@/services/api", () => ({
   deletePlaylist: jest.fn(),
   getPlaylist: jest.fn(),
   getStoredCredentials: jest.fn(),
+}));
+
+jest.mock("@/services/db", () => ({
+  getPlaylistSongs: jest.fn(() => []),
 }));
 
 jest.mock("@/services/player", () => ({
@@ -76,6 +81,7 @@ describe("PlaylistContextMenuModal", () => {
       name: "classic rock",
       entry: mockSongs,
     });
+    (getPlaylistSongs as jest.Mock).mockReturnValue([]);
     (deletePlaylist as jest.Mock).mockResolvedValue(true);
   });
 
@@ -256,5 +262,30 @@ describe("PlaylistContextMenuModal", () => {
     expect(deletePlaylist).toHaveBeenCalledWith("pl-1");
     expect(handleDismiss).toHaveBeenCalled();
     expect(handleDeleted).toHaveBeenCalledWith("pl-1");
+  });
+
+  it("plays cached playlist songs offline without calling getPlaylist", async () => {
+    (getPlaylistSongs as jest.Mock).mockReturnValue(mockSongs);
+    const handleDismiss = jest.fn();
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(
+        <PlaylistContextMenuModal
+          visible={true}
+          onDismiss={handleDismiss}
+          playlist={mockPlaylist}
+        />,
+      );
+    });
+
+    const playBtn = component.root.findByProps({
+      accessibilityLabel: "play playlist",
+    });
+    await renderer.act(async () => {
+      await playBtn.props.onPress();
+    });
+
+    expect(getPlaylist).not.toHaveBeenCalled();
+    expect(playPlaylist).toHaveBeenCalledWith(mockSongs, 0);
   });
 });

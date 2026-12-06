@@ -17,7 +17,11 @@ import {
   getPlaylist,
   getStoredCredentials,
 } from "@/services/api";
-import { getAllSongCacheEntries, getPlaylistById } from "@/services/db";
+import {
+  getAllSongCacheEntries,
+  getPlaylistById,
+  getPlaylistSongs,
+} from "@/services/db";
 import { playPlaylist } from "@/services/player";
 import { subscribeSongCache } from "@/services/songCache";
 import { playlistDetailStyles } from "@/stylesheets";
@@ -39,8 +43,12 @@ export default function PlaylistDetailScreen() {
   const [playlist, setPlaylist] = useState<Playlist | null>(() =>
     id ? getPlaylistById(id) : null,
   );
-  const [songs, setSongs] = useState<Child[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [songs, setSongs] = useState<Child[]>(() =>
+    id ? getPlaylistSongs(id) : [],
+  );
+  const [loading, setLoading] = useState<boolean>(
+    () => Boolean(id) && songs.length === 0,
+  );
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [currentUsername, setCurrentUsername] = useState<string | null>(null);
   const hasFocusedOnceRef = useRef(false);

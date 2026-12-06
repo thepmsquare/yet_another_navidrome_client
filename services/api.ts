@@ -4,12 +4,16 @@ import {
   beginSyncStaging,
   clearSyncStaging,
   commitSyncStaging,
+  copyPlaylistSongsToStaging,
   deletePlaylistById,
   getAlbumById,
+  getAllPlaylists,
   getDb,
   getLocalCounts,
   getSongById,
   getSyncMeta,
+  hasCachedPlaylistSongs,
+  replacePlaylistSongs,
   setSyncMeta,
   updateAlbumPlayStats,
   updateSongPlayStats,
@@ -22,6 +26,7 @@ import {
   deleteSongFromCache,
   refreshCachedCoverArtForAllSongs,
 } from "@/services/songCache";
+import { isSmartPlaylist } from "@/utils/playlist";
 import {
   AddSongToPlaylistsResult,
   AlbumID3,
@@ -521,11 +526,64 @@ export async function client_app_sync(
       if (!isCancelled) {
         updateSyncProgress("syncing library", "syncing playlists...", 0, 0);
         try {
+          const prevPlaylistsById = new Map(
+            getAllPlaylists().map((p) => [p.id, p]),
+          );
           const playlists = await getPlaylists();
           playlistsSynced = true;
           if (playlists.length > 0) {
             upsertPlaylistsBatch(playlists, "temp.playlists_staging");
             totalPlaylists = playlists.length;
+
+            const toFetch: Playlist[] = [];
+            for (const pl of playlists) {
+              if ((pl.songCount ?? 0) === 0) continue;
+              const prev = prevPlaylistsById.get(pl.id);
+              const isUnchanged =
+                !force &&
+                !isSmartPlaylist(pl) &&
+                Boolean(prev?.changed) &&
+                pl.changed === prev?.changed &&
+                hasCachedPlaylistSongs(pl.id);
+
+              if (isUnchanged) {
+                copyPlaylistSongsToStaging(pl.id);
+              } else {
+                toFetch.push(pl);
+              }
+            }
+
+            const concurrency = 3;
+            let completed = 0;
+            for (let i = 0; i < toFetch.length && !isCancelled; i += concurrency) {
+              const chunk = toFetch.slice(i, i + concurrency);
+              await Promise.all(
+                chunk.map(async (pl) => {
+                  if (isCancelled) return;
+                  try {
+                    const full = await getPlaylist(pl.id, { skipCache: true });
+                    replacePlaylistSongs(full.id, full.entry ?? [], {
+                      playlistSongsTable: "temp.playlist_songs_staging",
+                      songsTable: "temp.songs_staging",
+                    });
+                  } catch (plErr) {
+                    console.error(
+                      `failed to sync tracks for playlist ${pl.id}:`,
+                      plErr,
+                    );
+                    copyPlaylistSongsToStaging(pl.id);
+                  } finally {
+                    completed++;
+                    updateSyncProgress(
+                      "syncing library",
+                      `syncing playlist tracks (${completed}/${toFetch.length})...`,
+                      completed,
+                      toFetch.length,
+                    );
+                  }
+                }),
+              );
+            }
           }
         } catch (error) {
           console.error("failed to sync playlists:", error);
@@ -784,6 +842,7 @@ export async function getPlaylists(username?: string): Promise<Playlist[]> {
 
 export async function getPlaylist(
   playlistId: string,
+  options?: { skipCache?: boolean },
 ): Promise<PlaylistWithEntries> {
   const creds = await getStoredCredentials();
   const restBase = getRestBaseUrl(creds.serverUrl);
@@ -810,6 +869,15 @@ export async function getPlaylist(
 
   if (!res.playlist) {
     throw new Error("playlist not found in response");
+  }
+
+  if (!options?.skipCache) {
+    try {
+      upsertPlaylistsBatch([res.playlist]);
+      replacePlaylistSongs(res.playlist.id, res.playlist.entry ?? []);
+    } catch (cacheErr) {
+      console.error("failed to cache playlist details:", cacheErr);
+    }
   }
 
   return res.playlist;
@@ -887,6 +955,9 @@ export async function createPlaylist(
   }
 
   upsertPlaylistsBatch([created]);
+  if (res.playlist.entry && res.playlist.entry.length > 0) {
+    replacePlaylistSongs(created.id, res.playlist.entry);
+  }
   return created;
 }
 

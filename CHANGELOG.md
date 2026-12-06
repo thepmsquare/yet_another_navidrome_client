@@ -4,6 +4,7 @@
 
 ### user release notes
 
+- cache playlist tracks locally for instant opening and offline browsing.
 - add delete playlist option with confirmation dialog in playlist menu and edit screen.
 - add editing playlist name, comment, and public visibility in edit playlist screen.
 - refresh cached artwork on force sync and clear image caches on logout.
@@ -11,6 +12,7 @@
 
 ### internal notes
 
+- add playlist_songs table, migration, and atomic sync/staging helpers in services/db.ts, and sync/on-demand playlist track caching in services/api.ts and playlist screens.
 - add deletePlaylist in services/api.ts and deletePlaylistById in services/db.ts.
 - add owner-gated delete confirmation dialogs in PlaylistContextMenuModal and PlaylistEditScreen.
 - add name, comment, and public metadata editing to PlaylistEditScreen with dirty-state tracking and SQLite upsert on save.

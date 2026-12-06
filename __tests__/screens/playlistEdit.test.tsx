@@ -47,7 +47,12 @@ import {
   getStoredCredentials,
   updatePlaylist,
 } from "@/services/api";
-import { getPlaylistById, upsertPlaylistsBatch } from "@/services/db";
+import {
+  getPlaylistById,
+  getPlaylistSongs,
+  replacePlaylistSongs,
+  upsertPlaylistsBatch,
+} from "@/services/db";
 import { showSnackbar } from "@/services/snackbar";
 import { Child, Playlist } from "@/types";
 
@@ -99,9 +104,11 @@ jest.mock("@/services/api", () => {
 
 jest.mock("@/services/db", () => ({
   getPlaylistById: jest.fn(),
+  getPlaylistSongs: jest.fn(() => []),
   getAllSongCacheEntries: jest.fn(() => new Map()),
   getAllSongs: jest.fn(() => []),
   searchSongs: jest.fn(() => []),
+  replacePlaylistSongs: jest.fn(),
   upsertPlaylistsBatch: jest.fn(),
 }));
 
@@ -163,6 +170,7 @@ describe("PlaylistEditScreen", () => {
       password: "pw",
     });
     (getPlaylistById as jest.Mock).mockReturnValue(mockPlaylist);
+    (getPlaylistSongs as jest.Mock).mockReturnValue([]);
     (getPlaylist as jest.Mock).mockResolvedValue({
       ...mockPlaylist,
       entry: mockSongs,
@@ -275,6 +283,10 @@ describe("PlaylistEditScreen", () => {
       songIndexToRemove: [0, 1],
       songIdToAdd: ["song-11", "song-10"],
     });
+    expect(replacePlaylistSongs).toHaveBeenCalledWith("playlist-1", [
+      mockSongs[1],
+      mockSongs[0],
+    ]);
     expect(mockBack).toHaveBeenCalled();
     expect(showSnackbar).not.toHaveBeenCalled();
 

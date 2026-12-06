@@ -19,6 +19,7 @@ import {
   getPlaylist,
   getStoredCredentials,
 } from "@/services/api";
+import { getPlaylistSongs } from "@/services/db";
 import { addToQueue, playPlaylist } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
 import { Playlist, useAppTheme } from "@/types";
@@ -58,6 +59,10 @@ export function PlaylistContextMenuModal({
 
   const fetchPlaylistSongs = useCallback(async () => {
     if (!playlist) return [];
+    const cached = getPlaylistSongs(playlist.id);
+    if (cached.length > 0) {
+      return cached;
+    }
     try {
       const full = await getPlaylist(playlist.id);
       return full.entry ?? [];

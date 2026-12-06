@@ -140,6 +140,13 @@ function createLibraryTablesSql(prefix: string, suffix: string): string {
       readOnly INTEGER,
       validUntil TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS ${prefix}playlist_songs${suffix} (
+      playlistId TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      songId TEXT NOT NULL,
+      PRIMARY KEY (playlistId, position)
+    );
   `;
 }
 
@@ -171,6 +178,7 @@ function createInitialSchema(db: SQLite.SQLiteDatabase): void {
     CREATE INDEX IF NOT EXISTS idx_songs_sortName ON songs(sortName);
 
     CREATE INDEX IF NOT EXISTS idx_playlists_name ON playlists(name);
+    CREATE INDEX IF NOT EXISTS idx_playlist_songs_playlistId ON playlist_songs(playlistId);
 
     CREATE TABLE IF NOT EXISTS song_cache (
       songId TEXT PRIMARY KEY,
@@ -260,6 +268,18 @@ function addPlaylistValidUntilColumn(db: SQLite.SQLiteDatabase): void {
   }
 }
 
+function createPlaylistSongsTable(db: SQLite.SQLiteDatabase): void {
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS playlist_songs (
+      playlistId TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      songId TEXT NOT NULL,
+      PRIMARY KEY (playlistId, position)
+    );
+    CREATE INDEX IF NOT EXISTS idx_playlist_songs_playlistId ON playlist_songs(playlistId);
+  `);
+}
+
 /**
  * ordered schema migrations. index + 1 is the `PRAGMA user_version` written
  * after the migration succeeds. never reorder or remove an entry; append new
@@ -269,6 +289,7 @@ const SCHEMA_MIGRATIONS: SchemaMigration[] = [
   createInitialSchema,
   addPlaylistReadOnlyColumn,
   addPlaylistValidUntilColumn,
+  createPlaylistSongsTable,
 ];
 
 /** current schema version, derived from the migration list. */
@@ -627,6 +648,7 @@ export function beginSyncStaging(): void {
     DROP TABLE IF EXISTS temp.albums_staging;
     DROP TABLE IF EXISTS temp.songs_staging;
     DROP TABLE IF EXISTS temp.playlists_staging;
+    DROP TABLE IF EXISTS temp.playlist_songs_staging;
     ${createLibraryTablesSql("temp.", "_staging")}
   `);
 }
@@ -638,6 +660,7 @@ export function clearSyncStaging(): void {
     DROP TABLE IF EXISTS temp.albums_staging;
     DROP TABLE IF EXISTS temp.songs_staging;
     DROP TABLE IF EXISTS temp.playlists_staging;
+    DROP TABLE IF EXISTS temp.playlist_songs_staging;
   `);
 }
 
@@ -677,6 +700,8 @@ export function commitSyncStaging(options: {
       db.execSync(`
         DELETE FROM playlists;
         INSERT INTO playlists SELECT * FROM temp.playlists_staging;
+        DELETE FROM playlist_songs;
+        INSERT INTO playlist_songs SELECT * FROM temp.playlist_songs_staging;
       `);
     }
 
@@ -722,6 +747,7 @@ export function clearDatabase(): void {
     DELETE FROM albums;
     DELETE FROM songs;
     DELETE FROM playlists;
+    DELETE FROM playlist_songs;
     DELETE FROM sync_meta;
     DELETE FROM song_cache;
     DELETE FROM player_session;
@@ -851,7 +877,74 @@ export function getPlaylistById(id: string): Playlist | null {
 
 export function deletePlaylistById(id: string): void {
   const db = getDb();
-  db.runSync("DELETE FROM playlists WHERE id = ?", [id]);
+  db.withTransactionSync(() => {
+    db.runSync("DELETE FROM playlist_songs WHERE playlistId = ?", [id]);
+    db.runSync("DELETE FROM playlists WHERE id = ?", [id]);
+  });
+}
+
+export function replacePlaylistSongs(
+  playlistId: string,
+  songs: Child[],
+  options?: { playlistSongsTable?: string; songsTable?: string },
+): void {
+  const playlistSongsTable =
+    options?.playlistSongsTable ?? "playlist_songs";
+  const songsTable = options?.songsTable ?? "songs";
+
+  if (songs.length > 0) {
+    upsertSongsBatch(songs, songsTable);
+  }
+
+  const db = getDb();
+  db.withTransactionSync(() => {
+    db.runSync(
+      `DELETE FROM ${playlistSongsTable} WHERE playlistId = ?`,
+      [playlistId],
+    );
+
+    if (songs.length === 0) return;
+
+    const stmt = db.prepareSync(`
+      INSERT INTO ${playlistSongsTable} (playlistId, position, songId)
+      VALUES (?, ?, ?)
+    `);
+    try {
+      for (let i = 0; i < songs.length; i++) {
+        stmt.executeSync([playlistId, i, songs[i].id]);
+      }
+    } finally {
+      stmt.finalizeSync();
+    }
+  });
+}
+
+export function getPlaylistSongs(playlistId: string): Child[] {
+  const db = getDb();
+  return db.getAllSync<Child>(
+    `SELECT s.* FROM playlist_songs ps
+     INNER JOIN songs s ON ps.songId = s.id
+     WHERE ps.playlistId = ?
+     ORDER BY ps.position ASC`,
+    [playlistId],
+  );
+}
+
+export function hasCachedPlaylistSongs(playlistId: string): boolean {
+  const db = getDb();
+  const row = db.getFirstSync<{ count: number }>(
+    "SELECT COUNT(*) AS count FROM playlist_songs WHERE playlistId = ?",
+    [playlistId],
+  );
+  return (row?.count ?? 0) > 0;
+}
+
+export function copyPlaylistSongsToStaging(playlistId: string): void {
+  const db = getDb();
+  db.runSync(
+    "INSERT INTO temp.playlist_songs_staging (playlistId, position, songId) SELECT playlistId, position, songId FROM playlist_songs WHERE playlistId = ?",
+    [playlistId],
+  );
 }
 
 export function getArtistById(id: string): ArtistID3 | null {

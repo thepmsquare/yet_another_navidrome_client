@@ -7,7 +7,11 @@ import {
   getPlaylist,
   getStoredCredentials,
 } from "@/services/api";
-import { getAllSongCacheEntries, getPlaylistById } from "@/services/db";
+import {
+  getAllSongCacheEntries,
+  getPlaylistById,
+  getPlaylistSongs,
+} from "@/services/db";
 import { playPlaylist } from "@/services/player";
 import { subscribeSongCache } from "@/services/songCache";
 import { Child, Playlist } from "@/types";
@@ -49,6 +53,7 @@ jest.mock("@/services/api", () => ({
 
 jest.mock("@/services/db", () => ({
   getPlaylistById: jest.fn(),
+  getPlaylistSongs: jest.fn(() => []),
   getAllSongCacheEntries: jest.fn(() => new Map()),
 }));
 
@@ -99,6 +104,7 @@ const mockSongs: Child[] = [
 describe("PlaylistDetailScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (getPlaylistSongs as jest.Mock).mockReturnValue([]);
     (getCoverArtBaseUrl as jest.Mock).mockResolvedValue(
       (id?: string | null) => (id ? `https://art/${id}` : null),
     );
@@ -282,6 +288,32 @@ describe("PlaylistDetailScreen", () => {
       .findAllByType(Appbar.Action)
       .find((a: any) => a.props.accessibilityLabel === "edit playlist");
     expect(editAction).toBeUndefined();
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("renders cached playlist songs immediately and stays browsable when offline", async () => {
+    (getPlaylistById as jest.Mock).mockReturnValue(mockPlaylist);
+    (getPlaylistSongs as jest.Mock).mockReturnValue(mockSongs);
+    (getPlaylist as jest.Mock).mockRejectedValue(new Error("offline"));
+
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistDetailScreen />);
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const playAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.icon === "play");
+    expect(playAction.props.disabled).toBe(false);
+
+    renderer.act(() => {
+      playAction.props.onPress();
+    });
+    expect(playPlaylist).toHaveBeenCalledWith(mockSongs, 0);
 
     renderer.act(() => {
       component.unmount();

@@ -25,7 +25,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
     - [x] edit playlist metadata (`name`, `comment`, `public` visibility) in edit playlist screen.
     - [x] delete playlist.
 
-- [ ] **playlist details local caching** (`lib-2`)
+- [x] **playlist details local caching** (`lib-2`)
   - **context:** [`app/(main)/library/playlist/[id].tsx`](<./app/(main)/library/playlist/[id].tsx>) fetches songs from the network on every open.
   - **task:** persist playlist songs into sqlite during sync and cache on demand so details open instantly and browse offline.
 

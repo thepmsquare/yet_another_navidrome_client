@@ -16,6 +16,11 @@ import {
   getDb,
   getLocalCounts,
   getPlaylistById,
+  deletePlaylistById,
+  replacePlaylistSongs,
+  getPlaylistSongs,
+  hasCachedPlaylistSongs,
+  copyPlaylistSongsToStaging,
   getSongById,
   getSongsByIds,
   getSongCacheEntry,
@@ -613,6 +618,52 @@ describe("db service", () => {
         ["pl-1"],
       );
       expect(res?.id).toBe("pl-1");
+    });
+
+    it("replacePlaylistSongs should upsert songs and insert ordered positions", () => {
+      const songs = [
+        { id: "s1", title: "Track 1" },
+        { id: "s1", title: "Track 1" },
+      ] as Child[];
+      replacePlaylistSongs("pl-1", songs);
+      expect(mockRunSync).toHaveBeenCalledWith(
+        "DELETE FROM playlist_songs WHERE playlistId = ?",
+        ["pl-1"],
+      );
+      expect(mockStmt.executeSync).toHaveBeenCalledWith(["pl-1", 0, "s1"]);
+      expect(mockStmt.executeSync).toHaveBeenCalledWith(["pl-1", 1, "s1"]);
+    });
+
+    it("getPlaylistSongs should query joined songs ordered by position", () => {
+      mockGetAllSync.mockReturnValue([{ id: "s1", title: "Track 1" }]);
+      const res = getPlaylistSongs("pl-1");
+      expect(mockGetAllSync).toHaveBeenCalledWith(
+        expect.stringContaining("INNER JOIN songs s ON ps.songId = s.id"),
+        ["pl-1"],
+      );
+      expect(res).toHaveLength(1);
+    });
+
+    it("hasCachedPlaylistSongs and copyPlaylistSongsToStaging should query/copy playlist_songs", () => {
+      mockGetFirstSync.mockReturnValue({ count: 3 });
+      expect(hasCachedPlaylistSongs("pl-1")).toBe(true);
+      copyPlaylistSongsToStaging("pl-1");
+      expect(mockRunSync).toHaveBeenCalledWith(
+        expect.stringContaining("INSERT INTO temp.playlist_songs_staging"),
+        ["pl-1"],
+      );
+    });
+
+    it("deletePlaylistById should delete from playlist_songs and playlists", () => {
+      deletePlaylistById("pl-1");
+      expect(mockRunSync).toHaveBeenCalledWith(
+        "DELETE FROM playlist_songs WHERE playlistId = ?",
+        ["pl-1"],
+      );
+      expect(mockRunSync).toHaveBeenCalledWith(
+        "DELETE FROM playlists WHERE id = ?",
+        ["pl-1"],
+      );
     });
 
     it("getAlbumById should query album by id", () => {
