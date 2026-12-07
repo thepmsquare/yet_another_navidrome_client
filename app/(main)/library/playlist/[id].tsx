@@ -140,8 +140,7 @@ export default function PlaylistDetailScreen() {
     playlist &&
       currentUsername &&
       !isPlaylistReadOnly(playlist) &&
-      (!playlist.owner || playlist.owner === currentUsername) &&
-      songs.length >= 2,
+      (!playlist.owner || playlist.owner === currentUsername),
   );
 
   const handleOpenEdit = useCallback(() => {

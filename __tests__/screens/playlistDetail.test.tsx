@@ -267,6 +267,33 @@ describe("PlaylistDetailScreen", () => {
     });
   });
 
+  it("shows edit playlist action when playlist is empty", async () => {
+    (getPlaylistById as jest.Mock).mockReturnValue({
+      ...mockPlaylist,
+      songCount: 0,
+    });
+    (getPlaylist as jest.Mock).mockResolvedValue({
+      ...mockPlaylist,
+      songCount: 0,
+      entry: [],
+    });
+
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistDetailScreen />);
+    });
+
+    const { Appbar } = require("react-native-paper");
+    const editAction = component.root
+      .findAllByType(Appbar.Action)
+      .find((a: any) => a.props.accessibilityLabel === "edit playlist");
+    expect(editAction).toBeDefined();
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
   it("hides edit playlist action when playlist is readOnly (smart playlist)", async () => {
     (getPlaylistById as jest.Mock).mockReturnValue({
       ...mockPlaylist,

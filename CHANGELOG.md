@@ -4,6 +4,7 @@
 
 ### user release notes
 
+- allow editing empty and single-track playlists from playlist detail screen.
 - cache playlist tracks locally for instant opening and offline browsing.
 - add delete playlist option with confirmation dialog in playlist menu and edit screen.
 - add editing playlist name, comment, and public visibility in edit playlist screen.
@@ -12,6 +13,7 @@
 
 ### internal notes
 
+- remove songs.length >= 2 guard from canEdit in PlaylistDetailScreen and add empty-playlist test coverage.
 - add playlist_songs table, migration, and atomic sync/staging helpers in services/db.ts, and sync/on-demand playlist track caching in services/api.ts and playlist screens.
 - add deletePlaylist in services/api.ts and deletePlaylistById in services/db.ts.
 - add owner-gated delete confirmation dialogs in PlaylistContextMenuModal and PlaylistEditScreen.
