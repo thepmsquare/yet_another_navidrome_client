@@ -9,6 +9,7 @@ import {
   Portal,
   Searchbar,
   Text,
+  TouchableRipple,
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -74,6 +75,7 @@ export function AddSongsToPlaylistModal({
   const [selectedSongs, setSelectedSongs] = useState<Map<string, Child>>(
     new Map(),
   );
+  const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [getArtUrl, setGetArtUrl] = useState<
     ((id?: string | null) => string | null) | null
   >(null);
@@ -124,21 +126,41 @@ export function AddSongsToPlaylistModal({
     });
   }, [allSongs, searchQuery, sortKey, sortOrder, visible]);
 
-  const toggleSong = useCallback((song: Child) => {
+  const toggleSong = useCallback(
+    (song: Child) => {
+      if (skipDuplicates && existingSongIds?.has(song.id)) return;
+      triggerHapticSelection();
+      setSelectedSongs((prev) => {
+        const next = new Map(prev);
+        if (next.has(song.id)) {
+          next.delete(song.id);
+        } else {
+          next.set(song.id, song);
+        }
+        return next;
+      });
+    },
+    [existingSongIds, skipDuplicates],
+  );
+
+  const toggleSkipDuplicates = useCallback(() => {
     triggerHapticSelection();
-    setSelectedSongs((prev) => {
-      const next = new Map(prev);
-      if (next.has(song.id)) {
-        next.delete(song.id);
-      } else {
-        next.set(song.id, song);
+    setSkipDuplicates((prev) => {
+      const next = !prev;
+      if (next && existingSongIds && existingSongIds.size > 0) {
+        setSelectedSongs((prevSelected) => {
+          const filtered = new Map(prevSelected);
+          existingSongIds.forEach((id) => filtered.delete(id));
+          return filtered;
+        });
       }
       return next;
     });
-  }, []);
+  }, [existingSongIds]);
 
   const resetAndDismiss = useCallback(() => {
     setSelectedSongs(new Map());
+    setSkipDuplicates(true);
     setSearchQuery("");
     setMenuVisible(false);
     onDismiss();
@@ -146,14 +168,18 @@ export function AddSongsToPlaylistModal({
 
   const handleConfirm = useCallback(() => {
     if (selectedSongs.size === 0) return;
+    const chosen = Array.from(selectedSongs.values()).filter(
+      (song) => !skipDuplicates || !existingSongIds?.has(song.id),
+    );
+    if (chosen.length === 0) return;
     triggerHapticSelection();
-    const chosen = Array.from(selectedSongs.values());
     setSelectedSongs(new Map());
+    setSkipDuplicates(true);
     setSearchQuery("");
     setMenuVisible(false);
     onAddSongs(chosen);
     onDismiss();
-  }, [onAddSongs, onDismiss, selectedSongs]);
+  }, [existingSongIds, onAddSongs, onDismiss, selectedSongs, skipDuplicates]);
 
   const currentSortLabel =
     SORT_OPTIONS.find((opt) => opt.key === sortKey)?.label ?? "title";
@@ -254,6 +280,27 @@ export function AddSongsToPlaylistModal({
           </View>
         </View>
 
+        <TouchableRipple
+          onPress={toggleSkipDuplicates}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: skipDuplicates }}
+          accessibilityLabel="skip duplicates"
+          style={styles.optionRow}
+        >
+          <View style={styles.optionContent}>
+            <Checkbox.Android
+              status={skipDuplicates ? "checked" : "unchecked"}
+              onPress={toggleSkipDuplicates}
+            />
+            <Text
+              variant="bodyMedium"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              skip duplicates
+            </Text>
+          </View>
+        </TouchableRipple>
+
         {processedSongs.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Text
@@ -272,6 +319,7 @@ export function AddSongsToPlaylistModal({
             renderItem={({ item }) => {
               const checked = selectedSongs.has(item.id);
               const inPlaylist = existingSongIds?.has(item.id) ?? false;
+              const isDuplicateDisabled = skipDuplicates && inPlaylist;
               const baseSubtitle = [item.artist, item.album]
                 .filter(Boolean)
                 .join(" • ");
@@ -290,10 +338,13 @@ export function AddSongsToPlaylistModal({
                   getArtUrl={getArtUrl}
                   initialCacheEntry={cacheEntries.get(item.id) ?? null}
                   onPress={() => toggleSong(item)}
+                  disabled={isDuplicateDisabled}
+                  style={isDuplicateDisabled ? styles.disabledRow : undefined}
                   leftActions={
                     <Checkbox.Android
                       status={checked ? "checked" : "unchecked"}
                       onPress={() => toggleSong(item)}
+                      disabled={isDuplicateDisabled}
                     />
                   }
                 />
@@ -386,6 +437,18 @@ const styles = StyleSheet.create({
   sortControls: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  optionRow: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  optionContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  disabledRow: {
+    opacity: 0.5,
   },
   list: {
     flex: 1,

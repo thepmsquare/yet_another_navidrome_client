@@ -30,6 +30,7 @@ export interface SongRowProps {
   showDuration?: boolean;
   getArtUrl?: ((id?: string | null) => string | null) | null;
   onStarredChange?: (starred: boolean) => void;
+  disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -54,6 +55,7 @@ export function SongRow({
   showDuration = false,
   getArtUrl: propGetArtUrl,
   onStarredChange,
+  disabled = false,
   style,
   testID,
 }: SongRowProps) {
@@ -143,6 +145,7 @@ export function SongRow({
       <TouchableRipple
         onPress={handlePress}
         onLongPress={handleLongPress}
+        disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={a11yLabel}
         accessibilityHint="tap to play, long-press for options"

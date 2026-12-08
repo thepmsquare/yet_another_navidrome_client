@@ -939,6 +939,36 @@ export function hasCachedPlaylistSongs(playlistId: string): boolean {
   return (row?.count ?? 0) > 0;
 }
 
+export function getPlaylistIdsContainingSong(songId: string): Set<string> {
+  if (!songId) return new Set();
+  const db = getDb();
+  const rows = db.getAllSync<{ playlistId: string }>(
+    "SELECT DISTINCT playlistId FROM playlist_songs WHERE songId = ?",
+    [songId],
+  );
+  return new Set(rows.map((row) => row.playlistId));
+}
+
+export function appendSongToPlaylist(playlistId: string, songId: string): void {
+  if (!playlistId || !songId) return;
+  const db = getDb();
+  db.withTransactionSync(() => {
+    const row = db.getFirstSync<{ nextPos: number }>(
+      "SELECT COALESCE(MAX(position), -1) + 1 AS nextPos FROM playlist_songs WHERE playlistId = ?",
+      [playlistId],
+    );
+    const nextPos = row?.nextPos ?? 0;
+    db.runSync(
+      "INSERT OR REPLACE INTO playlist_songs (playlistId, position, songId) VALUES (?, ?, ?)",
+      [playlistId, nextPos, songId],
+    );
+    db.runSync(
+      "UPDATE playlists SET songCount = COALESCE(songCount, 0) + 1 WHERE id = ?",
+      [playlistId],
+    );
+  });
+}
+
 export function copyPlaylistSongsToStaging(playlistId: string): void {
   const db = getDb();
   db.runSync(

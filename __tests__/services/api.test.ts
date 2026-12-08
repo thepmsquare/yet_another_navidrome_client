@@ -100,6 +100,7 @@ jest.mock("@/services/db", () => ({
   hasCachedPlaylistSongs: jest.fn(() => false),
   copyPlaylistSongsToStaging: jest.fn(),
   replacePlaylistSongs: jest.fn(),
+  appendSongToPlaylist: jest.fn(),
   getDb: jest.fn(() => ({
     withTransactionSync: jest.fn((cb: () => void) => cb()),
   })),
@@ -1735,6 +1736,9 @@ describe("api service", () => {
       expect(result.succeeded).toEqual(["pl-1", "pl-3"]);
       expect(result.failed).toHaveLength(1);
       expect(result.failed[0].playlistId).toBe("pl-2");
+      expect(db.appendSongToPlaylist).toHaveBeenCalledWith("pl-1", "song-9");
+      expect(db.appendSongToPlaylist).toHaveBeenCalledWith("pl-3", "song-9");
+      expect(db.appendSongToPlaylist).not.toHaveBeenCalledWith("pl-2", "song-9");
     });
   });
 

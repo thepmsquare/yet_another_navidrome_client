@@ -2,7 +2,10 @@ import renderer from "react-test-renderer";
 
 import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
 import { addSongToPlaylists, getStoredCredentials } from "@/services/api";
-import { getAllPlaylists } from "@/services/db";
+import {
+  getAllPlaylists,
+  getPlaylistIdsContainingSong,
+} from "@/services/db";
 import { showSnackbar } from "@/services/snackbar";
 import { Child, Playlist } from "@/types";
 
@@ -30,6 +33,7 @@ jest.mock("@/services/api", () => ({
 
 jest.mock("@/services/db", () => ({
   getAllPlaylists: jest.fn(),
+  getPlaylistIdsContainingSong: jest.fn(),
 }));
 
 jest.mock("@/services/snackbar", () => ({
@@ -65,6 +69,7 @@ describe("AddToPlaylistModal", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     (getAllPlaylists as jest.Mock).mockReturnValue(mockPlaylists);
+    (getPlaylistIdsContainingSong as jest.Mock).mockReturnValue(new Set());
     (getStoredCredentials as jest.Mock).mockResolvedValue({
       username: "admin",
       serverUrl: "https://example.com",
@@ -98,7 +103,8 @@ describe("AddToPlaylistModal", () => {
       (node: any) =>
         node.type === TouchableRipple &&
         node.props?.accessibilityRole === "checkbox" &&
-        Boolean(node.props?.accessibilityLabel),
+        Boolean(node.props?.accessibilityLabel) &&
+        node.props?.accessibilityLabel !== "skip duplicates",
     );
     expect(checkboxes.length).toBe(2);
     expect(checkboxes[0].props.accessibilityLabel).toBe("roadtrip, 5 tracks");
@@ -123,7 +129,8 @@ describe("AddToPlaylistModal", () => {
       (node: any) =>
         node.type === TouchableRipple &&
         node.props?.accessibilityRole === "checkbox" &&
-        Boolean(node.props?.accessibilityLabel),
+        Boolean(node.props?.accessibilityLabel) &&
+        node.props?.accessibilityLabel !== "skip duplicates",
     );
 
     renderer.act(() => {
@@ -169,7 +176,8 @@ describe("AddToPlaylistModal", () => {
       (node: any) =>
         node.type === TouchableRipple &&
         node.props?.accessibilityRole === "checkbox" &&
-        Boolean(node.props?.accessibilityLabel),
+        Boolean(node.props?.accessibilityLabel) &&
+        node.props?.accessibilityLabel !== "skip duplicates",
     );
 
     renderer.act(() => {
@@ -226,5 +234,69 @@ describe("AddToPlaylistModal", () => {
 
     expect(showSnackbar).toHaveBeenCalledWith("added to 1 playlist");
     expect(handleDismiss).toHaveBeenCalled();
+  });
+
+  it("shows already in playlist indicator and skips duplicates by default", async () => {
+    (getPlaylistIdsContainingSong as jest.Mock).mockReturnValue(
+      new Set(["pl-1"]),
+    );
+
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(
+        <AddToPlaylistModal visible={true} onDismiss={jest.fn()} song={mockSong} />,
+      );
+    });
+
+    const { Text } = require("react-native-paper");
+    const texts = component.root.findAllByType(Text);
+    expect(
+      texts.some(
+        (t: any) =>
+          typeof t.props.children === "string" &&
+          t.props.children.includes("already in playlist"),
+      ),
+    ).toBe(true);
+
+    const pl1Row = component.root.findAll(
+      (node: any) =>
+        node.props?.accessibilityRole === "checkbox" &&
+        typeof node.props?.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.includes("roadtrip"),
+    )[0];
+    expect(pl1Row.props.disabled).toBe(true);
+
+    // Uncheck skip duplicates -> pl-1 becomes selectable
+    const skipDupRow = component.root.findAll(
+      (node: any) =>
+        node.props?.accessibilityRole === "checkbox" &&
+        node.props?.accessibilityLabel === "skip duplicates",
+    )[0];
+    renderer.act(() => {
+      skipDupRow.props.onPress();
+    });
+
+    const pl1RowAfter = component.root.findAll(
+      (node: any) =>
+        node.props?.accessibilityRole === "checkbox" &&
+        typeof node.props?.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.includes("roadtrip"),
+    )[0];
+    expect(pl1RowAfter.props.disabled).toBe(false);
+
+    renderer.act(() => {
+      pl1RowAfter.props.onPress();
+    });
+
+    const addBtn = component.root.findAll(
+      (node: any) =>
+        typeof node.props?.onPress === "function" &&
+        node.props?.accessibilityLabel === "add to 1 playlist",
+    )[0];
+    renderer.act(() => {
+      addBtn.props.onPress();
+    });
+
+    expect(addSongToPlaylists).toHaveBeenCalledWith("song-1", ["pl-1"]);
   });
 });

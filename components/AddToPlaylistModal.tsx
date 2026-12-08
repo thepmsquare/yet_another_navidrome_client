@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import {
   Button,
@@ -13,7 +13,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CreatePlaylistDialog } from "@/components/CreatePlaylistDialog";
 import { addSongToPlaylists, getStoredCredentials } from "@/services/api";
-import { getAllPlaylists } from "@/services/db";
+import {
+  getAllPlaylists,
+  getPlaylistIdsContainingSong,
+} from "@/services/db";
 import { showSnackbar } from "@/services/snackbar";
 import { Child, Playlist, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
@@ -72,7 +75,16 @@ export function AddToPlaylistModal({
 
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [createDialogVisible, setCreateDialogVisible] = useState(false);
+
+  const alreadyInPlaylistIds = useMemo(
+    () =>
+      visible && song
+        ? getPlaylistIdsContainingSong(song.id)
+        : new Set<string>(),
+    [song, visible],
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -100,32 +112,56 @@ export function AddToPlaylistModal({
     };
   }, [visible]);
 
-  const togglePlaylist = useCallback((playlistId: string) => {
+  const togglePlaylist = useCallback(
+    (playlistId: string) => {
+      if (skipDuplicates && alreadyInPlaylistIds.has(playlistId)) return;
+      triggerHapticSelection();
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(playlistId)) {
+          next.delete(playlistId);
+        } else {
+          next.add(playlistId);
+        }
+        return next;
+      });
+    },
+    [alreadyInPlaylistIds, skipDuplicates],
+  );
+
+  const toggleSkipDuplicates = useCallback(() => {
     triggerHapticSelection();
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(playlistId)) {
-        next.delete(playlistId);
-      } else {
-        next.add(playlistId);
+    setSkipDuplicates((prev) => {
+      const next = !prev;
+      if (next && alreadyInPlaylistIds.size > 0) {
+        setSelectedIds((prevSelected) => {
+          const filtered = new Set(prevSelected);
+          alreadyInPlaylistIds.forEach((id) => filtered.delete(id));
+          return filtered;
+        });
       }
       return next;
     });
-  }, []);
+  }, [alreadyInPlaylistIds]);
 
   const handleDismiss = useCallback(() => {
     setSelectedIds(new Set());
+    setSkipDuplicates(true);
     onDismiss();
   }, [onDismiss]);
 
   const handleConfirm = useCallback(() => {
     if (!song || selectedIds.size === 0) return;
+    const targetIds = Array.from(selectedIds).filter(
+      (id) => !skipDuplicates || !alreadyInPlaylistIds.has(id),
+    );
+    if (targetIds.length === 0) return;
     triggerHapticSelection();
-    const targetIds = Array.from(selectedIds);
     setSelectedIds(new Set());
+    setSkipDuplicates(true);
     onDismiss();
     dispatchAddToPlaylists(song.id, targetIds);
-  }, [onDismiss, selectedIds, song]);
+  }, [alreadyInPlaylistIds, onDismiss, selectedIds, skipDuplicates, song]);
 
   const handleOpenCreateDialog = useCallback(() => {
     triggerHapticSelection();
@@ -140,6 +176,7 @@ export function AddToPlaylistModal({
   const handlePlaylistCreated = useCallback(() => {
     setCreateDialogVisible(false);
     setSelectedIds(new Set());
+    setSkipDuplicates(true);
     onDismiss();
     showSnackbar("added to 1 playlist");
   }, [onDismiss]);
@@ -208,6 +245,27 @@ export function AddToPlaylistModal({
           ]}
         />
 
+        <TouchableRipple
+          onPress={toggleSkipDuplicates}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: skipDuplicates }}
+          accessibilityLabel="skip duplicates"
+          style={styles.optionRow}
+        >
+          <View style={styles.rowContent}>
+            <Checkbox.Android
+              status={skipDuplicates ? "checked" : "unchecked"}
+              onPress={toggleSkipDuplicates}
+            />
+            <Text
+              variant="bodyMedium"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              skip duplicates
+            </Text>
+          </View>
+        </TouchableRipple>
+
         {playlists.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Text
@@ -224,26 +282,38 @@ export function AddToPlaylistModal({
             style={styles.list}
             renderItem={({ item }) => {
               const checked = selectedIds.has(item.id);
+              const alreadyIn = alreadyInPlaylistIds.has(item.id);
+              const isDuplicateDisabled = skipDuplicates && alreadyIn;
               const trackCount =
                 item.songCount !== undefined && item.songCount !== null
                   ? `${item.songCount} ${item.songCount === 1 ? "track" : "tracks"}`
                   : null;
+              const subtitle = alreadyIn
+                ? trackCount
+                  ? `${trackCount} • already in playlist`
+                  : "already in playlist"
+                : trackCount;
               return (
                 <TouchableRipple
                   onPress={() => togglePlaylist(item.id)}
+                  disabled={isDuplicateDisabled}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked }}
+                  accessibilityState={{ checked, disabled: isDuplicateDisabled }}
                   accessibilityLabel={
-                    trackCount
-                      ? `${item.name}, ${trackCount}`.toLowerCase()
+                    subtitle
+                      ? `${item.name}, ${subtitle}`.toLowerCase()
                       : item.name.toLowerCase()
                   }
-                  style={styles.row}
+                  style={[
+                    styles.row,
+                    isDuplicateDisabled && styles.disabledRow,
+                  ]}
                 >
                   <View style={styles.rowContent}>
                     <Checkbox.Android
                       status={checked ? "checked" : "unchecked"}
                       onPress={() => togglePlaylist(item.id)}
+                      disabled={isDuplicateDisabled}
                     />
                     <View style={styles.rowTextContainer}>
                       <Text
@@ -254,12 +324,12 @@ export function AddToPlaylistModal({
                       >
                         {item.name}
                       </Text>
-                      {trackCount ? (
+                      {subtitle ? (
                         <Text
                           variant="bodySmall"
                           style={{ color: theme.colors.onSurfaceVariant }}
                         >
-                          {trackCount}
+                          {subtitle}
                         </Text>
                       ) : null}
                     </View>
@@ -376,6 +446,13 @@ const styles = StyleSheet.create({
   row: {
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
+  },
+  optionRow: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  disabledRow: {
+    opacity: 0.5,
   },
   rowContent: {
     flexDirection: "row",

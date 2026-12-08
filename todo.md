@@ -14,12 +14,12 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
     - [x] universal artist & playlist rows (`<ArtistRow />` / `<PlaylistRow />`) across library and search
     - [/] specialized song list extensibility for download queue and pending scrobbles
 
-- [/] **playlist management & mutations** (`lib-1`)
+- [x] **playlist management & mutations** (`lib-1`)
   - **context:** only read paths exist (`getPlaylists`, `getPlaylist`). there is no create/update/delete api or ui.
   - **task:**
     - [x] create new playlist dialog.
     - [x] "add to playlist" from song menus across player and library.
-    - [ ] skip duplicates option in "add to playlist" / "add songs" checklists (surface already-present indicator once `lib-2` playlist track caching lands).
+    - [x] skip duplicates option in "add to playlist" / "add songs" checklists (surface already-present indicator once `lib-2` playlist track caching lands).
     - [x] remove songs from a playlist.
     - [x] reorder songs within a playlist (`updatePlaylist`).
     - [x] edit playlist metadata (`name`, `comment`, `public` visibility) in edit playlist screen.

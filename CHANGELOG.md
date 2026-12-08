@@ -4,15 +4,17 @@
 
 ### user release notes
 
-- allow editing empty and single-track playlists from playlist detail screen.
+- add skip duplicates option and already-in-playlist indicators in playlist checklists.
+- allow editing empty and single-track playlists.
 - cache playlist tracks locally for instant opening and offline browsing.
-- add delete playlist option with confirmation dialog in playlist menu and edit screen.
-- add editing playlist name, comment, and public visibility in edit playlist screen.
+- add delete playlist confirmation in playlist menu and edit screen.
+- add name, comment, and public editing in edit playlist screen.
 - refresh cached artwork on force sync and clear image caches on logout.
 - save cover art reliably during background auto-caching.
 
 ### internal notes
 
+- add skipDuplicates toggle and already-present indicators to AddToPlaylistModal and AddSongsToPlaylistModal, plus getPlaylistIdsContainingSong and appendSongToPlaylist in services/db.ts.
 - remove songs.length >= 2 guard from canEdit in PlaylistDetailScreen and add empty-playlist test coverage.
 - add playlist_songs table, migration, and atomic sync/staging helpers in services/db.ts, and sync/on-demand playlist track caching in services/api.ts and playlist screens.
 - add deletePlaylist in services/api.ts and deletePlaylistById in services/db.ts.

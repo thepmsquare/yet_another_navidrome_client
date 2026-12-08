@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 
 import {
+  appendSongToPlaylist,
   beginSyncStaging,
   clearSyncStaging,
   commitSyncStaging,
@@ -14,7 +15,6 @@ import {
   getSyncMeta,
   hasCachedPlaylistSongs,
   replacePlaylistSongs,
-  setSyncMeta,
   updateAlbumPlayStats,
   updateSongPlayStats,
   upsertAlbumsBatch,
@@ -1159,6 +1159,7 @@ export async function addSongToPlaylists(
     settled.forEach((outcome, idx) => {
       const playlistId = chunk[idx];
       if (outcome.status === "fulfilled") {
+        appendSongToPlaylist(playlistId, songId);
         succeeded.push(playlistId);
       } else {
         failed.push({ playlistId, error: outcome.reason });

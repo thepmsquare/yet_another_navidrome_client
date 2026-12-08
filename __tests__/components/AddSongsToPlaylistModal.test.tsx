@@ -176,4 +176,61 @@ describe("AddSongsToPlaylistModal", () => {
     )[0];
     expect(descBtn).toBeDefined();
   });
+
+  it("skips existing songs by default and allows them when skip duplicates is unchecked", async () => {
+    const handleAddSongs = jest.fn();
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(
+        <AddSongsToPlaylistModal
+          visible={true}
+          onDismiss={jest.fn()}
+          onAddSongs={handleAddSongs}
+          existingSongIds={new Set(["s1"])}
+        />,
+      );
+    });
+
+    const alphaRow = component.root.findByProps({ testID: "song-row-s1" });
+    expect(alphaRow.props.disabled).toBe(true);
+
+    // Pressing disabled row does not select s1
+    renderer.act(() => {
+      alphaRow.props.onPress();
+    });
+    const disabledAddBtn = component.root.findAll(
+      (node: any) =>
+        typeof node.props?.onPress === "function" &&
+        node.props?.accessibilityLabel === "add songs",
+    )[0];
+    expect(disabledAddBtn.props.disabled).toBe(true);
+
+    // Uncheck skip duplicates
+    const skipDupRow = component.root.findAll(
+      (node: any) =>
+        node.props?.accessibilityRole === "checkbox" &&
+        node.props?.accessibilityLabel === "skip duplicates",
+    )[0];
+    renderer.act(() => {
+      skipDupRow.props.onPress();
+    });
+
+    const alphaRowEnabled = component.root.findByProps({ testID: "song-row-s1" });
+    expect(alphaRowEnabled.props.disabled).toBe(false);
+
+    renderer.act(() => {
+      alphaRowEnabled.props.onPress();
+    });
+
+    const addBtn = component.root.findAll(
+      (node: any) =>
+        typeof node.props?.onPress === "function" &&
+        node.props?.accessibilityLabel === "add 1 track",
+    )[0];
+    renderer.act(() => {
+      addBtn.props.onPress();
+    });
+
+    expect(handleAddSongs).toHaveBeenCalledWith([mockSongs[0]]);
+  });
 });

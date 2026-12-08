@@ -20,6 +20,8 @@ import {
   replacePlaylistSongs,
   getPlaylistSongs,
   hasCachedPlaylistSongs,
+  getPlaylistIdsContainingSong,
+  appendSongToPlaylist,
   copyPlaylistSongsToStaging,
   getSongById,
   getSongsByIds,
@@ -650,6 +652,40 @@ describe("db service", () => {
       copyPlaylistSongsToStaging("pl-1");
       expect(mockRunSync).toHaveBeenCalledWith(
         expect.stringContaining("INSERT INTO temp.playlist_songs_staging"),
+        ["pl-1"],
+      );
+    });
+
+    it("getPlaylistIdsContainingSong should return Set of playlistIds and handle empty songId", () => {
+      expect(getPlaylistIdsContainingSong("")).toEqual(new Set());
+      expect(mockGetAllSync).not.toHaveBeenCalled();
+
+      mockGetAllSync.mockReturnValue([
+        { playlistId: "pl-1" },
+        { playlistId: "pl-3" },
+      ]);
+      const result = getPlaylistIdsContainingSong("song-1");
+      expect(mockGetAllSync).toHaveBeenCalledWith(
+        "SELECT DISTINCT playlistId FROM playlist_songs WHERE songId = ?",
+        ["song-1"],
+      );
+      expect(result).toEqual(new Set(["pl-1", "pl-3"]));
+    });
+
+    it("appendSongToPlaylist should insert at next position and increment songCount", () => {
+      appendSongToPlaylist("", "song-1");
+      expect(mockWithTransactionSync).not.toHaveBeenCalled();
+
+      mockGetFirstSync.mockReturnValue({ nextPos: 4 });
+      appendSongToPlaylist("pl-1", "song-9");
+
+      expect(mockWithTransactionSync).toHaveBeenCalledTimes(1);
+      expect(mockRunSync).toHaveBeenCalledWith(
+        "INSERT OR REPLACE INTO playlist_songs (playlistId, position, songId) VALUES (?, ?, ?)",
+        ["pl-1", 4, "song-9"],
+      );
+      expect(mockRunSync).toHaveBeenCalledWith(
+        "UPDATE playlists SET songCount = COALESCE(songCount, 0) + 1 WHERE id = ?",
         ["pl-1"],
       );
     });
