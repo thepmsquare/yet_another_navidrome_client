@@ -342,12 +342,23 @@ class AudioPlaybackService : MediaSessionService() {
       }
 
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
-          return
-        }
         val p = player ?: return
         val index = p.currentMediaItemIndex
         val mediaId = mediaItem?.mediaId ?: ""
+
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+          lastActiveMediaId = mediaId
+          lastActiveMediaIndex = index
+
+          val metadata = mediaItem?.mediaMetadata
+          currentTitle = metadata?.title?.toString() ?: ""
+          currentArtist = metadata?.artist?.toString() ?: ""
+          currentAlbum = metadata?.albumTitle?.toString() ?: ""
+          currentArtworkUrl = metadata?.artworkUri?.toString()
+          loadOrUpdateArtwork(currentArtworkUrl)
+          updateNotification()
+          return
+        }
 
         val prevId = lastActiveMediaId
         val prevIndex = lastActiveMediaIndex

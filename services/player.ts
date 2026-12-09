@@ -136,6 +136,32 @@ let lastPlaybackStatus: PlaybackStatus = {
 let isInitialized = false;
 let scrobbleInFlightTrackId: string | null = null;
 let scrobbledSuccessfullyTrackId: string | null = null;
+const recentScrobbles = new Map<string, number>();
+
+function recordRecentScrobble(trackId: string, timestamp: number): void {
+  recentScrobbles.delete(trackId);
+  recentScrobbles.set(trackId, timestamp);
+  while (recentScrobbles.size > 20) {
+    const oldest = recentScrobbles.keys().next().value;
+    if (oldest !== undefined) {
+      recentScrobbles.delete(oldest);
+    } else {
+      break;
+    }
+  }
+}
+
+function resetTrackScrobbleState(
+  trackId: string | null,
+  initialPosition: number | null = 0,
+): void {
+  scrobbleInFlightTrackId = null;
+  scrobbledSuccessfullyTrackId = null;
+  activePlaybackTrackId = trackId;
+  accumulatedListeningTimeSeconds = 0;
+  lastEvaluatedPosition = initialPosition;
+  hasPendingSeek = false;
+}
 // Set only after loadTrack resolves for the current song. Any playback-state
 // callbacks that arrive before this is set (e.g. late events from the
 // previous track) are ignored by checkAndScrobble.
@@ -278,20 +304,7 @@ export async function hydratePlayerSession(): Promise<void> {
     // ignore
   }
 
-  try {
-    const completed = await safeNativeCall(getCompletedTracks());
-    if (Array.isArray(completed) && completed.length > 0) {
-      for (const item of completed) {
-        const completedSong = currentQueue.find((s) => s.id === item.mediaId);
-        if (completedSong) {
-          await checkAndScrobble(true, completedSong, true);
-        }
-      }
-      await safeNativeCall(clearCompletedTracks());
-    }
-  } catch {
-    // ignore
-  }
+  await drainCompletedTracks();
 
   try {
     const pendingAutoCache = await safeNativeCall(getPendingAutoCacheTracks());
@@ -458,6 +471,7 @@ function checkAndScrobble(
   forceEndOfTrack: boolean = false,
   targetTrack?: Child | ActiveTrackInfo | null,
   isNaturalEnd: boolean = false,
+  listenTimestamp?: number,
 ): Promise<void> {
   const trackToScrobble = targetTrack ?? currentTrack;
   if (!trackToScrobble) return Promise.resolve();
@@ -499,19 +513,21 @@ function checkAndScrobble(
         position >= targetDuration - 2));
 
   if (positionMet && listenedMet) {
-    const listenTimestamp = Date.now();
+    const ts = listenTimestamp ?? Date.now();
     scrobbleInFlightTrackId = trackId;
     return (async () => {
       try {
-        await scrobbleSong(trackId, listenTimestamp);
+        await scrobbleSong(trackId, ts);
         scrobbledSuccessfullyTrackId = trackId;
+        recordRecentScrobble(trackId, ts);
         notifyStateChanged();
       } catch (err) {
         console.error("failed to scrobble song, queueing for offline sync:", err);
         try {
-          addPendingScrobble(trackId, listenTimestamp);
+          addPendingScrobble(trackId, ts);
           notifyScrobbleQueueChanged();
           scrobbledSuccessfullyTrackId = trackId;
+          recordRecentScrobble(trackId, ts);
           notifyStateChanged();
         } catch (dbErr) {
           console.error("failed to persist pending scrobble:", dbErr);
@@ -524,6 +540,30 @@ function checkAndScrobble(
     })();
   }
   return Promise.resolve();
+}
+
+async function drainCompletedTracks(): Promise<void> {
+  try {
+    const completed = await safeNativeCall(getCompletedTracks());
+    if (Array.isArray(completed) && completed.length > 0) {
+      for (const item of completed) {
+        const recentTs = recentScrobbles.get(item.mediaId);
+        if (
+          recentTs !== undefined &&
+          Math.abs(recentTs - item.timestamp) <= 60_000
+        ) {
+          continue;
+        }
+        const completedSong = currentQueue.find((s) => s.id === item.mediaId);
+        if (completedSong) {
+          await checkAndScrobble(true, completedSong, true, item.timestamp);
+        }
+      }
+      await safeNativeCall(clearCompletedTracks());
+    }
+  } catch {
+    // ignore
+  }
 }
 
 function ensureListenersInitialized(): void {
@@ -604,22 +644,7 @@ function ensureListenersInitialized(): void {
         }
 
         // 1. Process any natively completed tracks recorded by AudioPlaybackService
-        try {
-          const completed = await safeNativeCall(getCompletedTracks());
-          if (Array.isArray(completed) && completed.length > 0) {
-            for (const item of completed) {
-              const completedSong = currentQueue.find(
-                (s) => s.id === item.mediaId,
-              );
-              if (completedSong) {
-                await checkAndScrobble(true, completedSong, true);
-              }
-            }
-            await safeNativeCall(clearCompletedTracks());
-          }
-        } catch {
-          // ignore
-        }
+        await drainCompletedTracks();
 
         // Process any native auto-cache tracks recorded by AudioPlaybackService
         try {
@@ -767,12 +792,7 @@ function ensureListenersInitialized(): void {
       return;
     }
 
-    scrobbleInFlightTrackId = null;
-    scrobbledSuccessfullyTrackId = null;
-    activePlaybackTrackId = mediaId;
-    accumulatedListeningTimeSeconds = 0;
-    lastEvaluatedPosition = 0;
-    hasPendingSeek = false;
+    resetTrackScrobbleState(mediaId, 0);
 
     scrobble({ id: mediaId, submission: false }).catch((err) =>
       console.error("failed to send now playing ping:", err),
@@ -1131,8 +1151,19 @@ export function removeFromQueue(index: number): boolean {
   } else if (index === currentIndex) {
     if (currentQueue.length === 0) {
       currentIndex = 0;
-    } else if (currentIndex >= currentQueue.length) {
-      currentIndex = currentQueue.length - 1;
+      currentTrack = null;
+      resetTrackScrobbleState(null, null);
+    } else {
+      if (currentIndex >= currentQueue.length) {
+        currentIndex = currentQueue.length - 1;
+      }
+      const nextSong = currentQueue[currentIndex];
+      if (nextSong) {
+        updateCurrentTrackFromSong(nextSong);
+        const cachedUri = getCachedSongPlaybackUri(nextSong.id);
+        currentPlaybackSource = { songId: nextSong.id, isFromCache: !!cachedUri };
+        resetTrackScrobbleState(nextSong.id, 0);
+      }
     }
   }
 
@@ -1376,12 +1407,8 @@ export async function resetPlayer(): Promise<void> {
   currentPlaybackSource = null;
   currentRepeatMode = "off";
   currentShuffle = false;
-  scrobbleInFlightTrackId = null;
-  scrobbledSuccessfullyTrackId = null;
-  activePlaybackTrackId = null;
-  accumulatedListeningTimeSeconds = 0;
-  lastEvaluatedPosition = null;
-  hasPendingSeek = false;
+  resetTrackScrobbleState(null, null);
+  recentScrobbles.clear();
   lastPersistedPositionTimestamp = 0;
   lastPlaybackStatus = {
     isPlaying: false,

@@ -4,10 +4,12 @@
 
 ### user release notes
 
+- fix duplicate scrobbles after background playback and stale track info when removing the playing song from the queue.
 - refresh playlists list immediately after editing a playlist.
 
 ### internal notes
 
+- handle MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED in AudioPlaybackService, dedupe completed-track scrobbles with native timestamps in drainCompletedTracks, and reset track/scrobble state in removeFromQueue.
 - add useFocusEffect SQLite reload in PlaylistsScreen and update songCount/duration on trackDiff in PlaylistEditScreen.
 
 ## 2.46.0+95

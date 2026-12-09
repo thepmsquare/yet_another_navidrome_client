@@ -1438,5 +1438,101 @@ describe("player service", () => {
         expect(getPlayerState().playbackSpeed).toBe(0.25);
       });
     });
+
+    describe("completed tracks dedupe & removeFromQueue scrobble reset", () => {
+      const songA: Child = { id: "song-a", title: "Track A", duration: 100 };
+      const songB: Child = { id: "song-b", title: "Track B", duration: 100 };
+
+      it("does not double-scrobble when JS transition already scrobbled before AppState active drain", async () => {
+        await playPlaylist([songA, songB], 0);
+
+        for (let pos = 0; pos <= 80; pos += 10) {
+          stateListenerCb?.({
+            isPlaying: true,
+            isBuffering: false,
+            duration: 100,
+            position: pos,
+            repeatMode: "off",
+          });
+        }
+
+        await Promise.resolve();
+        expect(api.scrobbleSong).toHaveBeenCalledTimes(1);
+        expect(api.scrobbleSong).toHaveBeenCalledWith("song-a", expect.any(Number));
+
+        mediaItemTransitionCb?.({ index: 1, mediaId: "song-b" });
+        await Promise.resolve();
+
+        (audioPlayback.getCompletedTracks as jest.Mock).mockResolvedValueOnce([
+          { mediaId: "song-a", index: 0, timestamp: Date.now() },
+        ]);
+        await appStateCb?.("active");
+
+        const songAScrobbles = (api.scrobbleSong as jest.Mock).mock.calls.filter(
+          ([id]) => id === "song-a",
+        );
+        expect(songAScrobbles).toHaveLength(1);
+      });
+
+      it("uses native completion timestamp on cold drain without prior JS scrobble", async () => {
+        await resetPlayer();
+        jest.clearAllMocks();
+
+        const completedTs = 1700000123000;
+        (getPlayerSession as jest.Mock).mockReturnValueOnce({
+          queue: [songA, songB],
+          currentIndex: 0,
+          position: 0,
+          repeatMode: "off",
+          shuffle: false,
+          originalQueue: [songA, songB],
+          updatedAt: "2026-12-09T00:00:00.000Z",
+        });
+        (audioPlayback.getCompletedTracks as jest.Mock).mockResolvedValueOnce([
+          { mediaId: "song-a", index: 0, timestamp: completedTs },
+        ]);
+
+        await hydratePlayerSession();
+
+        expect(api.scrobbleSong).toHaveBeenCalledTimes(1);
+        expect(api.scrobbleSong).toHaveBeenCalledWith("song-a", completedTs);
+      });
+
+      it("resets currentTrack, activePlaybackTrackId, listening time, and scrobble state when removing playing item", async () => {
+        await playPlaylist([songA, songB], 0);
+
+        // Accumulate listening time and scrobble songA
+        for (let pos = 0; pos <= 80; pos += 10) {
+          stateListenerCb?.({
+            isPlaying: true,
+            isBuffering: false,
+            duration: 100,
+            position: pos,
+            repeatMode: "off",
+          });
+        }
+        await Promise.resolve();
+        expect(getPlayerState().scrobbled).toBe(true);
+
+        (api.scrobbleSong as jest.Mock).mockClear();
+
+        const removed = removeFromQueue(0);
+        expect(removed).toBe(true);
+        expect(getCurrentIndex()).toBe(0);
+        expect(getCurrentTrack()?.id).toBe("song-b");
+        expect(getPlayerState().scrobbled).toBe(false);
+
+        // Next playback status for songB should evaluate against songB without carried-over listening time
+        stateListenerCb?.({
+          isPlaying: true,
+          isBuffering: false,
+          duration: 100,
+          position: 10,
+          repeatMode: "off",
+        });
+        await Promise.resolve();
+        expect(api.scrobbleSong).not.toHaveBeenCalled();
+      });
+    });
   });
 });
