@@ -11,12 +11,20 @@ import { Playlist } from "@/types";
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
+let focusCallback: (() => void) | null = null;
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({
     back: mockBack,
     push: mockPush,
   }),
+  useFocusEffect: (cb: () => void) => {
+    const React = require("react");
+    focusCallback = cb;
+    React.useEffect(() => {
+      cb();
+    }, [cb]);
+  },
 }));
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -298,6 +306,36 @@ describe("PlaylistsScreen", () => {
     });
 
     expect(getAllPlaylists).toHaveBeenCalledTimes(2);
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("refreshes playlists from sqlite when screen regains focus", async () => {
+    (getAllPlaylists as jest.Mock).mockReturnValue(mockPlaylists);
+
+    let component: any;
+    await renderer.act(async () => {
+      component = renderer.create(<PlaylistsScreen />);
+    });
+
+    const renamed = [
+      { ...mockPlaylists[0], name: "Renamed Mix" },
+      mockPlaylists[1],
+    ];
+    (getAllPlaylists as jest.Mock).mockReturnValue(renamed);
+
+    renderer.act(() => {
+      focusCallback?.();
+    });
+
+    expect(getAllPlaylists).toHaveBeenCalledTimes(2);
+    const { Text } = require("react-native-paper");
+    const texts = component.root.findAllByType(Text);
+    expect(texts.some((t: any) => t.props.children === "Renamed Mix")).toBe(
+      true,
+    );
 
     renderer.act(() => {
       component.unmount();

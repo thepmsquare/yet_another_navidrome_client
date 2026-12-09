@@ -267,13 +267,19 @@ export default function PlaylistEditScreen() {
         songIdToAdd: trackDiff?.songIdToAdd,
       });
 
-      if (hasMetadataChanges) {
+      if (hasMetadataChanges || trackDiff) {
         upsertPlaylistsBatch([
           {
             ...playlist,
-            name: trimmedDraftName,
-            comment: trimmedDraftComment || null,
-            public: draftPublic,
+            name: hasMetadataChanges ? trimmedDraftName : playlist.name,
+            comment: hasMetadataChanges
+              ? trimmedDraftComment || null
+              : playlist.comment,
+            public: hasMetadataChanges ? draftPublic : playlist.public,
+            songCount: trackDiff ? draftSongs.length : playlist.songCount,
+            duration: trackDiff
+              ? draftSongs.reduce((sum, s) => sum + (s.duration ?? 0), 0)
+              : playlist.duration,
           },
         ]);
       }

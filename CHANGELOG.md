@@ -1,5 +1,15 @@
 # changelog
 
+## unreleased
+
+### user release notes
+
+- refresh playlists list immediately after editing a playlist.
+
+### internal notes
+
+- add useFocusEffect SQLite reload in PlaylistsScreen and update songCount/duration on trackDiff in PlaylistEditScreen.
+
 ## 2.46.0+95
 
 ### user release notes
