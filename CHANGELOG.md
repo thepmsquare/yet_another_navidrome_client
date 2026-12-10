@@ -1,14 +1,18 @@
 # changelog
 
-## unreleased
+## 2.46.1+96
 
 ### user release notes
 
+- reset to the first track (paused) after the queue ends.
+- update mini player immediately on app resume and preserve background auto-cache entries.
 - fix duplicate scrobbles after background playback and stale track info when removing the playing song from the queue.
 - refresh playlists list immediately after editing a playlist.
 
 ### internal notes
 
+- seek to first timeline window on Player.STATE_ENDED in AudioPlaybackService and suppress spurious now-playing pings within 2s of queue end in services/player.ts.
+- extract reconcilePendingAutoCache (clearing pending native auto-cache tracks before reconciling after state sync) and pass song suffix in buildPlaylistItem.
 - handle MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED in AudioPlaybackService, dedupe completed-track scrobbles with native timestamps in drainCompletedTracks, and reset track/scrobble state in removeFromQueue.
 - add useFocusEffect SQLite reload in PlaylistsScreen and update songCount/duration on trackDiff in PlaylistEditScreen.
 

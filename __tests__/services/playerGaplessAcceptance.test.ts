@@ -32,6 +32,7 @@ import { savePlayerSession, getPlayerSession } from "@/services/db";
 import { Child } from "@/types";
 
 let stateListenerCb: ((status: any) => void) | null = null;
+let trackEndedCb: (() => void) | null = null;
 let mediaItemTransitionCb: ((data: { index: number; mediaId: string }) => void) | null = null;
 let songCacheCb: ((data: { songId: string; entry: any }) => void) | null = null;
 let playbackErrorCb: ((err: any) => void) | null = null;
@@ -102,7 +103,9 @@ jest.mock("@/modules/audio-playback", () => ({
     stateListenerCb = cb;
   }),
   addPlaybackStoppedListener: jest.fn(),
-  addTrackEndedListener: jest.fn(),
+  addTrackEndedListener: jest.fn((cb) => {
+    trackEndedCb = cb;
+  }),
   addNextTrackListener: jest.fn(),
   addPreviousTrackListener: jest.fn(),
   addPlaybackErrorListener: jest.fn((cb) => {
@@ -776,6 +779,77 @@ describe("full native exoplayer playlist & state synchronization", () => {
         expect.objectContaining({ mediaId: "song-2", status: "completed" }),
       ]);
       expect(audioPlayback.clearPendingAutoCacheTracks).toHaveBeenCalled();
+    });
+
+    it("notifies state listener with native active track and clears pending queue before reconcile finishes", async () => {
+      await playPlaylist([song1, song2, song3], 0);
+      jest.clearAllMocks();
+
+      (audioPlayback.getPendingAutoCacheTracks as jest.Mock).mockResolvedValueOnce([
+        {
+          mediaId: "song-2",
+          index: 1,
+          timestamp: 2000,
+          status: "pending",
+        },
+      ]);
+      (audioPlayback.getPlaylistState as jest.Mock).mockResolvedValueOnce({
+        activeIndex: 2,
+        position: 5,
+        duration: 200,
+        isPlaying: true,
+        repeatMode: "off",
+        shuffle: false,
+        itemCount: 3,
+      });
+      (songCache.reconcileNativeAutoCache as jest.Mock).mockImplementationOnce(
+        () => new Promise(() => {}),
+      );
+
+      const receivedStates: any[] = [];
+      const unsubscribe = subscribePlayerState((state) => {
+        receivedStates.push(state);
+      });
+
+      const resumePromise = appStateCb?.("active");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(
+        receivedStates.some((s) => s.currentTrack?.id === "song-3"),
+      ).toBe(true);
+      expect(audioPlayback.clearPendingAutoCacheTracks).toHaveBeenCalledTimes(1);
+      expect(songCache.reconcileNativeAutoCache).toHaveBeenCalledTimes(1);
+
+      unsubscribe();
+      void resumePromise;
+    });
+
+    it("suppresses now-playing ping on queue-end reset within 2s and sends it after 2s", async () => {
+      await playPlaylist([song1, song2], 1);
+      expect(getPlayerState().currentTrack?.id).toBe("song-2");
+
+      const dateNowSpy = jest.spyOn(Date, "now");
+      try {
+        dateNowSpy.mockReturnValue(1_000_000);
+        trackEndedCb?.();
+
+        (api.scrobble as jest.Mock).mockClear();
+        dateNowSpy.mockReturnValue(1_000_500);
+        mediaItemTransitionCb?.({ index: 0, mediaId: song1.id });
+
+        expect(api.scrobble).not.toHaveBeenCalled();
+        expect(getPlayerState().currentTrack?.id).toBe("song-1");
+
+        dateNowSpy.mockReturnValue(1_002_500);
+        mediaItemTransitionCb?.({ index: 0, mediaId: song1.id });
+
+        expect(api.scrobble).toHaveBeenCalledWith({
+          id: song1.id,
+          submission: false,
+        });
+      } finally {
+        dateNowSpy.mockRestore();
+      }
     });
 
     it("native MediaSession automatically reflects current track metadata and artwork from active MediaItem", async () => {

@@ -1533,6 +1533,27 @@ describe("player service", () => {
         await Promise.resolve();
         expect(api.scrobbleSong).not.toHaveBeenCalled();
       });
+
+      it("passes song suffix (defaulting to mp3) in addPlaylistItem when calling addToQueue", async () => {
+        await playPlaylist([songA], 0);
+        (audioPlayback.addPlaylistItem as jest.Mock).mockClear();
+
+        await addToQueue({ id: "song-flac", title: "Flac Track", suffix: "flac" } as Child);
+        expect(audioPlayback.addPlaylistItem).toHaveBeenCalledWith(
+          expect.objectContaining({
+            mediaId: "song-flac",
+            suffix: "flac",
+          }),
+        );
+
+        await addToQueue({ id: "song-nosuffix", title: "Default Track" } as Child);
+        expect(audioPlayback.addPlaylistItem).toHaveBeenCalledWith(
+          expect.objectContaining({
+            mediaId: "song-nosuffix",
+            suffix: "mp3",
+          }),
+        );
+      });
     });
   });
 });

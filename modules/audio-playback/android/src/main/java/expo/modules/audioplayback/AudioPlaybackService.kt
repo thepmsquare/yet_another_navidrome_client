@@ -336,6 +336,16 @@ class AudioPlaybackService : MediaSessionService() {
             exoPlayer.playWhenReady = false
           }
           eventListener?.onTrackEnded()
+          mainHandler.post {
+            val p = player ?: return@post
+            if (p.playbackState == Player.STATE_ENDED && p.mediaItemCount > 0) {
+              val firstIdx = p.currentTimeline.getFirstWindowIndex(p.shuffleModeEnabled)
+              lastActiveMediaIndex = firstIdx
+              lastActiveMediaId = p.getMediaItemAt(firstIdx).mediaId
+              p.seekTo(firstIdx, 0L)
+              updateNotification()
+            }
+          }
         }
         eventListener?.onPlaybackStateChanged(getPlaybackStatusMap())
         updateNotification()

@@ -170,6 +170,7 @@ let lastPersistedPositionTimestamp = 0;
 let accumulatedListeningTimeSeconds = 0;
 let lastEvaluatedPosition: number | null = null;
 let hasPendingSeek = false;
+let lastQueueEndedAt = 0;
 
 function safeNativeCall(promiseOrVoid: any): Promise<void> {
   return Promise.resolve(promiseOrVoid).catch(() => {});
@@ -243,6 +244,7 @@ async function buildPlaylistItem(song: Child): Promise<PlaylistItem> {
     album: song.album ?? undefined,
     artworkUrl: artworkUrl ?? undefined,
     coverArtId: song.coverArt || song.albumId || song.id,
+    suffix: song.suffix ?? "mp3",
   };
 }
 
@@ -307,16 +309,6 @@ export async function hydratePlayerSession(): Promise<void> {
   await drainCompletedTracks();
 
   try {
-    const pendingAutoCache = await safeNativeCall(getPendingAutoCacheTracks());
-    if (Array.isArray(pendingAutoCache) && pendingAutoCache.length > 0) {
-      await reconcileNativeAutoCache(pendingAutoCache);
-    }
-    await safeNativeCall(clearPendingAutoCacheTracks());
-  } catch (err) {
-    console.error("failed to reconcile native auto-cache tracks on hydration:", err);
-  }
-
-  try {
     const playlistState = await getPlaylistState();
     if (playlistState && currentQueue.length > 0) {
       if (
@@ -362,6 +354,8 @@ export async function hydratePlayerSession(): Promise<void> {
   } catch {
     // ignore
   }
+
+  await reconcilePendingAutoCache("on hydration");
 }
 
 let hasHydrated = false;
@@ -542,6 +536,23 @@ function checkAndScrobble(
   return Promise.resolve();
 }
 
+async function reconcilePendingAutoCache(contextLabel: string): Promise<void> {
+  try {
+    const pendingAutoCache = await safeNativeCall(getPendingAutoCacheTracks());
+    if (Array.isArray(pendingAutoCache) && pendingAutoCache.length > 0) {
+      await safeNativeCall(clearPendingAutoCacheTracks());
+      await reconcileNativeAutoCache(pendingAutoCache);
+    } else {
+      await safeNativeCall(clearPendingAutoCacheTracks());
+    }
+  } catch (err) {
+    console.error(
+      `failed to reconcile native auto-cache tracks ${contextLabel}:`,
+      err,
+    );
+  }
+}
+
 async function drainCompletedTracks(): Promise<void> {
   try {
     const completed = await safeNativeCall(getCompletedTracks());
@@ -646,17 +657,6 @@ function ensureListenersInitialized(): void {
         // 1. Process any natively completed tracks recorded by AudioPlaybackService
         await drainCompletedTracks();
 
-        // Process any native auto-cache tracks recorded by AudioPlaybackService
-        try {
-          const pendingAutoCache = await safeNativeCall(getPendingAutoCacheTracks());
-          if (Array.isArray(pendingAutoCache) && pendingAutoCache.length > 0) {
-            await reconcileNativeAutoCache(pendingAutoCache);
-          }
-          await safeNativeCall(clearPendingAutoCacheTracks());
-        } catch (err) {
-          console.error("failed to reconcile native auto-cache tracks on app resume:", err);
-        }
-
         const playlistState = await getPlaylistState();
         if (playlistState && currentQueue.length > 0) {
           if (
@@ -752,6 +752,7 @@ function ensureListenersInitialized(): void {
       syncPendingScrobbles().catch((err) =>
         console.error("failed to sync pending scrobbles on app active:", err),
       );
+      await reconcilePendingAutoCache("on app resume");
     } else if (nextAppState === "background" || nextAppState === "inactive") {
       persistCurrentSession();
     }
@@ -794,9 +795,11 @@ function ensureListenersInitialized(): void {
 
     resetTrackScrobbleState(mediaId, 0);
 
-    scrobble({ id: mediaId, submission: false }).catch((err) =>
-      console.error("failed to send now playing ping:", err),
-    );
+    if (Date.now() - lastQueueEndedAt > 2000) {
+      scrobble({ id: mediaId, submission: false }).catch((err) =>
+        console.error("failed to send now playing ping:", err),
+      );
+    }
 
     const cachedUri = getCachedSongPlaybackUri(mediaId);
     currentPlaybackSource = { songId: mediaId, isFromCache: !!cachedUri };
@@ -813,6 +816,7 @@ function ensureListenersInitialized(): void {
   });
 
   addTrackEndedListener(() => {
+    lastQueueEndedAt = Date.now();
     checkAndScrobble(true).catch((err) => {
       console.error("failed track-ended scrobble check:", err);
     });
@@ -1409,6 +1413,7 @@ export async function resetPlayer(): Promise<void> {
   currentShuffle = false;
   resetTrackScrobbleState(null, null);
   recentScrobbles.clear();
+  lastQueueEndedAt = 0;
   lastPersistedPositionTimestamp = 0;
   lastPlaybackStatus = {
     isPlaying: false,
