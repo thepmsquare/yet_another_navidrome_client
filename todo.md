@@ -77,10 +77,10 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
 - [ ] **customise chips in music player page** (`ui-7`)
   - **task:** allow users to customise which action/info chips are shown and their order on the music player screen.
 
-- [ ] **tap-to-expand artwork audit across the app** (`ui-8`)
+- [x] **tap-to-expand artwork audit across the app** (`ui-8`)
   - **task:** audit all artwork surfaces across the app (album, artist, playlist, player, etc.) and ensure tap-to-expand via `ModalArtViewer` works consistently.
 
-- [ ] **fix test audio button in settings**
+- [x] **fix test audio button in settings**
   - **task:** investigate and fix the test audio button in `app/(main)/settings.tsx`.
 
 - [ ] **navidrome server & client version compatibility notice**
