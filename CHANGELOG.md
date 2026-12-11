@@ -5,10 +5,12 @@
 ### user release notes
 
 - allow tapping album, artist, and playlist cover artwork to view it full screen.
+- load full-resolution artwork in the background on player, detail, and expanded artwork screens.
 
 ### internal notes
 
 - wire ModalArtViewer into AlbumDetailScreen, ArtistDetailScreen, and PlaylistDetailScreen, and guard handleArtPress in PlayerScreen when artwork URL is unavailable.
+- define 3-tier artwork size constants (300, 600, native) in utils/constants.ts, align thumbnail cache keys, make getCoverArtBaseUrl size-aware for native requests, and add useProgressiveArtwork for 600px-to-native background upgrades.
 
 ## 2.46.1+96
 

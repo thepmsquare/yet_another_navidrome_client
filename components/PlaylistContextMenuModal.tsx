@@ -19,6 +19,7 @@ import {
   getPlaylist,
   getStoredCredentials,
 } from "@/services/api";
+import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import { getPlaylistSongs } from "@/services/db";
 import { addToQueue, playPlaylist } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
@@ -211,7 +212,7 @@ export function PlaylistContextMenuModal({
             <Image
               source={{
                 uri: artUrl,
-                cacheKey: `${playlist.coverArt ?? playlist.id}-300`,
+                cacheKey: getCoverArtCacheKey(playlist.coverArt ?? playlist.id, ARTWORK_SIZE_THUMBNAIL) ?? undefined,
               }}
               style={styles.headerArtwork}
               contentFit="cover"

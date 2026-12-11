@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { star, unstar } from "@/services/api";
+import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import {
   getSongsByArtistId,
   updateArtistStarred,
@@ -173,7 +174,7 @@ export function ArtistContextMenuModal({
         <View style={styles.header}>
           {artUrl ? (
             <Image
-              source={{ uri: artUrl, cacheKey: `${artist.coverArt ?? artist.id}-300` }}
+              source={{ uri: artUrl, cacheKey: getCoverArtCacheKey(artist.coverArt ?? artist.id, ARTWORK_SIZE_THUMBNAIL) ?? undefined }}
               style={styles.headerArtwork}
               contentFit="cover"
               transition={200}

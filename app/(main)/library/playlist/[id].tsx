@@ -13,11 +13,13 @@ import {
 import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { ModalArtViewer } from "@/components/ModalArtViewer";
 import { SongRow } from "@/components/SongRow";
+import { useProgressiveArtwork } from "@/hooks/useProgressiveArtwork";
 import {
   getCoverArtBaseUrl,
   getPlaylist,
   getStoredCredentials,
 } from "@/services/api";
+import { ArtworkSize } from "@/services/coverArtCache";
 import {
   getAllSongCacheEntries,
   getPlaylistById,
@@ -58,7 +60,7 @@ export default function PlaylistDetailScreen() {
   );
   const [isArtModalVisible, setIsArtModalVisible] = useState(false);
   const [getArtUrl, setGetArtUrl] = useState<
-    ((artId?: string | null, size?: number) => string | null) | null
+    ((artId?: string | null, size?: ArtworkSize) => string | null) | null
   >(null);
 
   useFocusEffect(
@@ -153,9 +155,10 @@ export default function PlaylistDetailScreen() {
     });
   }, [canEdit, playlist, router]);
 
-  const artUrl = playlist && getArtUrl ? getArtUrl(playlist.coverArt) : null;
-  const modalArtUrl =
-    playlist && getArtUrl ? getArtUrl(playlist.coverArt, 1080) : null;
+  const { uri: artUrl, cacheKey: artCacheKey } = useProgressiveArtwork(
+    playlist?.coverArt,
+    getArtUrl,
+  );
 
   return (
     <Surface style={playlistDetailStyles.page}>
@@ -202,17 +205,13 @@ export default function PlaylistDetailScreen() {
             <View style={playlistDetailStyles.playlistInfoContainer}>
               {artUrl ? (
                 <Pressable
-                  onPress={() => {
-                    if (modalArtUrl) {
-                      setIsArtModalVisible(true);
-                    }
-                  }}
+                  onPress={() => setIsArtModalVisible(true)}
                   style={({ pressed }) => [pressed && { opacity: 0.88 }]}
                   accessibilityRole="button"
                   accessibilityLabel="playlist artwork, tap to view full size"
                 >
                   <Image
-                    source={{ uri: artUrl, cacheKey: `${playlist.coverArt}-300` }}
+                    source={{ uri: artUrl, cacheKey: artCacheKey }}
                     style={playlistDetailStyles.coverArt}
                     contentFit="cover"
                     transition={200}
@@ -290,7 +289,8 @@ export default function PlaylistDetailScreen() {
 
       <ModalArtViewer
         isVisible={isArtModalVisible}
-        artUrl={modalArtUrl}
+        artUrl={artUrl}
+        cacheKey={artCacheKey}
         onClose={() => setIsArtModalVisible(false)}
       />
     </Surface>

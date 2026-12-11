@@ -5,6 +5,7 @@ import { Avatar, IconButton, Text, TouchableRipple } from "react-native-paper";
 
 import { SongContextMenuModal } from "@/components/SongContextMenuModal";
 import { getCoverArtBaseUrl } from "@/services/api";
+import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import { playSong, usePlayerState } from "@/services/player";
 import { Child, SongCacheRow, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
@@ -175,7 +176,7 @@ export function SongRow({
             <View style={styles.artworkContainer}>
               {artUrl ? (
                 <Image
-                  source={{ uri: artUrl, cacheKey: `${song.coverArt}-300` }}
+                  source={{ uri: artUrl, cacheKey: getCoverArtCacheKey(song.coverArt, ARTWORK_SIZE_THUMBNAIL) ?? undefined }}
                   style={styles.artwork}
                   contentFit="cover"
                   transition={200}

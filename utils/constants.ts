@@ -26,3 +26,8 @@ export const LYRICS_INSTRUMENTAL_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DEFAULT_LYRICS_MODE = "file_only" as const;
 
 export const LRCLIB_USER_AGENT = `${APP_SHORT_NAME}/${APP_VERSION} (${packageJson.repository})`;
+
+export const ARTWORK_SIZE_THUMBNAIL = 300;
+export const ARTWORK_SIZE_LARGE = 600;
+export const ARTWORK_SIZE_NATIVE = null;
+export type ArtworkSize = number | null;

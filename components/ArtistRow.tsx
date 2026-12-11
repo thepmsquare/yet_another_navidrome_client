@@ -6,6 +6,7 @@ import { Avatar, IconButton, Text, TouchableRipple } from "react-native-paper";
 
 import { ArtistContextMenuModal } from "@/components/ArtistContextMenuModal";
 import { getCoverArtBaseUrl } from "@/services/api";
+import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import { ArtistID3, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
 import { shape, spacing } from "@/utils/spacing";
@@ -113,7 +114,7 @@ export function ArtistRow({
           <View style={styles.artworkContainer}>
             {artUrl ? (
               <Image
-                source={{ uri: artUrl, cacheKey: `${artist.coverArt ?? artist.id}-300` }}
+                source={{ uri: artUrl, cacheKey: getCoverArtCacheKey(artist.coverArt ?? artist.id, ARTWORK_SIZE_THUMBNAIL) ?? undefined }}
                 style={styles.artwork}
                 contentFit="cover"
                 transition={200}

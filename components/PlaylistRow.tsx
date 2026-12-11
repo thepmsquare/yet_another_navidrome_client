@@ -6,6 +6,7 @@ import { Avatar, Icon, IconButton, Text, TouchableRipple } from "react-native-pa
 
 import { PlaylistContextMenuModal } from "@/components/PlaylistContextMenuModal";
 import { getCoverArtBaseUrl } from "@/services/api";
+import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import { Playlist, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
 import { isSmartPlaylist } from "@/utils/playlist";
@@ -115,7 +116,7 @@ export function PlaylistRow({
           <View style={styles.artworkContainer}>
             {artUrl ? (
               <Image
-                source={{ uri: artUrl, cacheKey: `${playlist.coverArt ?? playlist.id}-300` }}
+                source={{ uri: artUrl, cacheKey: getCoverArtCacheKey(playlist.coverArt ?? playlist.id, ARTWORK_SIZE_THUMBNAIL) ?? undefined }}
                 style={styles.artwork}
                 contentFit="cover"
                 transition={200}

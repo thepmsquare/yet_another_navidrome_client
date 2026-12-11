@@ -12,6 +12,7 @@ import {
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import { getAlbumById, getArtistByName } from "@/services/db";
 import { AlbumID3, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
@@ -99,7 +100,7 @@ export function AlbumContextMenuModal({
         <View style={styles.header}>
           {artUrl ? (
             <Image
-              source={{ uri: artUrl, cacheKey: `${album.coverArt}-300` }}
+              source={{ uri: artUrl, cacheKey: getCoverArtCacheKey(album.coverArt, ARTWORK_SIZE_THUMBNAIL) ?? undefined }}
               style={styles.headerArtwork}
               contentFit="cover"
               transition={200}

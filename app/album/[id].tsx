@@ -8,7 +8,9 @@ import { AppBottomBar, TabKey } from "@/components/AppBottomBar";
 import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { ModalArtViewer } from "@/components/ModalArtViewer";
 import { SongRow } from "@/components/SongRow";
+import { useProgressiveArtwork } from "@/hooks/useProgressiveArtwork";
 import { getAlbum, getCoverArtBaseUrl } from "@/services/api";
+import { ArtworkSize } from "@/services/coverArtCache";
 import {
   getAlbumById,
   getAllSongCacheEntries,
@@ -41,7 +43,7 @@ export default function AlbumDetailScreen() {
   );
   const [isArtModalVisible, setIsArtModalVisible] = useState(false);
   const [getArtUrl, setGetArtUrl] = useState<
-    ((artId?: string | null, size?: number) => string | null) | null
+    ((artId?: string | null, size?: ArtworkSize) => string | null) | null
   >(null);
 
   const onRefresh = useCallback(() => {
@@ -95,9 +97,10 @@ export default function AlbumDetailScreen() {
       );
   }, []);
 
-  const artUrl = album && getArtUrl ? getArtUrl(album.coverArt) : null;
-  const modalArtUrl =
-    album && getArtUrl ? getArtUrl(album.coverArt, 1080) : null;
+  const { uri: artUrl, cacheKey: artCacheKey } = useProgressiveArtwork(
+    album?.coverArt,
+    getArtUrl,
+  );
 
   return (
     <Surface style={albumDetailStyles.page}>
@@ -137,17 +140,13 @@ export default function AlbumDetailScreen() {
             <View style={albumDetailStyles.albumInfoContainer}>
               {artUrl ? (
                 <Pressable
-                  onPress={() => {
-                    if (modalArtUrl) {
-                      setIsArtModalVisible(true);
-                    }
-                  }}
+                  onPress={() => setIsArtModalVisible(true)}
                   style={({ pressed }) => [pressed && { opacity: 0.88 }]}
                   accessibilityRole="button"
                   accessibilityLabel="album artwork, tap to view full size"
                 >
                   <Image
-                    source={{ uri: artUrl, cacheKey: `${album.coverArt}-300` }}
+                    source={{ uri: artUrl, cacheKey: artCacheKey }}
                     style={albumDetailStyles.coverArt}
                     contentFit="cover"
                     transition={200}
@@ -224,7 +223,8 @@ export default function AlbumDetailScreen() {
 
       <ModalArtViewer
         isVisible={isArtModalVisible}
-        artUrl={modalArtUrl}
+        artUrl={artUrl}
+        cacheKey={artCacheKey}
         onClose={() => setIsArtModalVisible(false)}
       />
     </Surface>

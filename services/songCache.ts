@@ -18,6 +18,7 @@ import {
   getCachedCoverArtUri,
   saveCoverArt,
 } from "@/services/coverArtCache";
+import { ARTWORK_SIZE_LARGE } from "@/utils/constants";
 import {
   deleteAutoSongCacheEntries,
   deleteSongCacheEntry,
@@ -170,7 +171,7 @@ async function cacheSongCoverArt(
     return null;
   }
   try {
-    const coverUrl = await getCoverArtUrl(coverArtId, 600);
+    const coverUrl = await getCoverArtUrl(coverArtId, ARTWORK_SIZE_LARGE);
     if (!coverUrl) {
       return null;
     }
@@ -211,7 +212,7 @@ export async function refreshCachedCoverArtForAllSongs(
         if (!isCoverArtUsedByOtherCachedSongs(coverArtId)) {
           return;
         }
-        const coverUrl = await getCoverArtUrl(coverArtId, 600);
+        const coverUrl = await getCoverArtUrl(coverArtId, ARTWORK_SIZE_LARGE);
         if (!coverUrl) {
           throw new Error(`missing cover art url for ${coverArtId}`);
         }

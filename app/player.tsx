@@ -63,7 +63,9 @@ import {
   usePlayerState,
 } from "@/services/player";
 import { useSleepTimer } from "@/services/sleepTimer";
+import { useProgressiveArtwork } from "@/hooks/useProgressiveArtwork";
 import { playerStyles } from "@/stylesheets";
+import { ARTWORK_SIZE_LARGE, ArtworkSize } from "@/services/coverArtCache";
 import { handleNetworkOrOfflineError } from "@/utils/network";
 import {
   LyricsMode,
@@ -111,11 +113,10 @@ export function PlayerContent({
   const [snackbarVisible, setSnackbarVisible] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
   const [getArtUrl, setGetArtUrl] = useState<
-    ((id?: string | null, size?: number) => string | null) | null
+    ((id?: string | null, size?: ArtworkSize) => string | null) | null
   >(null);
   // State for the full-screen art modal
   const [isArtModalVisible, setIsArtModalVisible] = useState(false);
-  const [artUrlForModal, setArtUrlForModal] = useState<string | null>(null);
 
   const artTranslateX = useSharedValue(0);
   const artOpacity = useSharedValue(1);
@@ -275,7 +276,7 @@ export function PlayerContent({
 
   useEffect(() => {
     let isMounted = true;
-    getCoverArtBaseUrl(600)
+    getCoverArtBaseUrl(ARTWORK_SIZE_LARGE)
       .then((fn) => {
         if (isMounted) setGetArtUrl(() => fn);
       })
@@ -443,14 +444,15 @@ export function PlayerContent({
     );
   };
 
+  const { uri: artUrl, cacheKey: artCacheKey } = useProgressiveArtwork(
+    currentTrack?.coverArt,
+    getArtUrl,
+  );
+
   // Handler for clicking the album art
   const handleArtPress = () => {
-    if (currentTrack?.coverArt && getArtUrl) {
-      const url = getArtUrl(currentTrack.coverArt, 1080);
-      if (url) {
-        setArtUrlForModal(url);
-        setIsArtModalVisible(true);
-      }
+    if (artUrl) {
+      setIsArtModalVisible(true);
     }
   };
 
@@ -735,11 +737,6 @@ export function PlayerContent({
     );
   }
 
-  const artUrl =
-    getArtUrl && currentTrack.coverArt
-      ? getArtUrl(currentTrack.coverArt, 600)
-      : null;
-
   return (
     <View
       style={[
@@ -798,7 +795,7 @@ export function PlayerContent({
               <Image
                 source={{
                   uri: artUrl,
-                  cacheKey: `${currentTrack.coverArt}-600`,
+                  cacheKey: artCacheKey,
                 }}
                 style={playerStyles.artwork}
                 contentFit="cover"
@@ -1416,11 +1413,9 @@ export function PlayerContent({
       {/* Full Screen Art Modal */}
       <ModalArtViewer
         isVisible={isArtModalVisible}
-        artUrl={artUrlForModal}
-        onClose={() => {
-          setIsArtModalVisible(false);
-          setArtUrlForModal(null);
-        }}
+        artUrl={artUrl}
+        cacheKey={artCacheKey}
+        onClose={() => setIsArtModalVisible(false)}
       />
 
       <Snackbar

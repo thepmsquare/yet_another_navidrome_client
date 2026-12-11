@@ -21,6 +21,7 @@ import {
 } from "react-native-paper";
 
 import { getCoverArtBaseUrl } from "@/services/api";
+import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import {
   getPendingScrobbles,
   getSongById,
@@ -433,7 +434,7 @@ export default function PendingScrobblesScreen() {
                     <Image
                       source={{
                         uri: artUrl,
-                        cacheKey: `${song?.coverArt}-300`,
+                        cacheKey: getCoverArtCacheKey(song?.coverArt, ARTWORK_SIZE_THUMBNAIL) ?? undefined,
                       }}
                       style={songsStyles.artwork}
                       contentFit="cover"

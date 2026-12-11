@@ -67,6 +67,11 @@ import { createAuthToken, generateSalt } from "@/utils/crypto";
 import * as SecureStore from "expo-secure-store";
 import { getCachedCoverArtUri } from "@/services/coverArtCache";
 import {
+  ARTWORK_SIZE_NATIVE,
+  ARTWORK_SIZE_THUMBNAIL,
+  ArtworkSize,
+} from "@/utils/constants";
+import {
   addSyncCancelListener,
   startSyncForegroundService,
   stopSyncForegroundService,
@@ -707,9 +712,9 @@ export async function getCoverArtUrl(
   }
 }
 
-export async function getCoverArtBaseUrl(defaultSize: number = 300): Promise<
-  (id?: string | null, size?: number) => string | null
-> {
+export async function getCoverArtBaseUrl(
+  defaultSize: ArtworkSize = ARTWORK_SIZE_THUMBNAIL,
+): Promise<(id?: string | null, size?: ArtworkSize) => string | null> {
   let restBase: string | null = null;
   let authQuery: string | null = null;
 
@@ -721,16 +726,19 @@ export async function getCoverArtBaseUrl(defaultSize: number = 300): Promise<
     // Offline or credentials unavailable
   }
 
-  return (id?: string | null, size?: number) => {
+  return (id?: string | null, size?: ArtworkSize) => {
     if (!id) return null;
+    const targetSize = size === undefined ? defaultSize : size;
     const cachedUri = getCachedCoverArtUri(id);
-    if (cachedUri) {
+    if (targetSize !== ARTWORK_SIZE_NATIVE && cachedUri) {
       return cachedUri;
     }
     if (!restBase || !authQuery) {
-      return null;
+      return cachedUri;
     }
-    const targetSize = size ?? defaultSize;
+    if (targetSize === ARTWORK_SIZE_NATIVE) {
+      return `${restBase}/getCoverArt.view?${authQuery}&id=${encodeURIComponent(id)}`;
+    }
     return `${restBase}/getCoverArt.view?${authQuery}&id=${encodeURIComponent(id)}&size=${targetSize}`;
   };
 }

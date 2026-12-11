@@ -21,6 +21,7 @@ import {
 } from "react-native-paper";
 
 import { getCoverArtBaseUrl } from "@/services/api";
+import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import {
   playNext,
   playPrevious,
@@ -265,7 +266,7 @@ export function MiniPlayer({
                   <Image
                     source={{
                       uri: artUrl,
-                      cacheKey: `${currentTrack.coverArt}-300`,
+                      cacheKey: getCoverArtCacheKey(currentTrack.coverArt, ARTWORK_SIZE_THUMBNAIL) ?? undefined,
                     }}
                     style={miniPlayerStyles.artwork}
                     contentFit="cover"

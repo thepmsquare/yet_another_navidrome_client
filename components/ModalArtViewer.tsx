@@ -4,6 +4,7 @@ import { BackHandler, Pressable, StyleSheet, View } from "react-native";
 import { IconButton, Modal, Portal } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ARTWORK_SIZE_LARGE } from "@/services/coverArtCache";
 import { spacing } from "@/utils/spacing";
 
 export interface ModalArtViewerProps {
@@ -19,17 +20,17 @@ export function deriveArtCacheKey(artUrl: string): string {
   if (idMatch) {
     try {
       const id = decodeURIComponent(idMatch[1]);
-      return sizeMatch ? `${id}-${sizeMatch[1]}` : id;
+      return sizeMatch ? `${id}-${sizeMatch[1]}` : `${id}-native`;
     } catch {
-      return sizeMatch ? `${idMatch[1]}-${sizeMatch[1]}` : idMatch[1];
+      return sizeMatch ? `${idMatch[1]}-${sizeMatch[1]}` : `${idMatch[1]}-native`;
     }
   }
   const fileMatch = /\/([^/?]+?)\.jpg$/i.exec(artUrl);
   if (fileMatch) {
     try {
-      return `${decodeURIComponent(fileMatch[1])}-600`;
+      return `${decodeURIComponent(fileMatch[1])}-${ARTWORK_SIZE_LARGE}`;
     } catch {
-      return `${fileMatch[1]}-600`;
+      return `${fileMatch[1]}-${ARTWORK_SIZE_LARGE}`;
     }
   }
   return artUrl;

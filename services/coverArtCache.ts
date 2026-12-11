@@ -1,6 +1,19 @@
 import { Directory, File, Paths } from "expo-file-system";
 
 import { getSongById } from "@/services/db";
+import {
+  ARTWORK_SIZE_LARGE,
+  ARTWORK_SIZE_NATIVE,
+  ARTWORK_SIZE_THUMBNAIL,
+  type ArtworkSize,
+} from "@/utils/constants";
+
+export {
+  ARTWORK_SIZE_LARGE,
+  ARTWORK_SIZE_NATIVE,
+  ARTWORK_SIZE_THUMBNAIL,
+  type ArtworkSize,
+};
 
 export function getCoverCacheDirectory(): Directory {
   return new Directory(Paths.document, "cover-cache");
@@ -45,15 +58,22 @@ export function isCoverArtCached(coverArtId?: string | null): boolean {
   return getCachedCoverArtUri(coverArtId) !== null;
 }
 
-export function getArtCacheKey(
-  entity: { coverArt?: string | null; albumId?: string | null; id?: string | null } | null | undefined,
-  size: number = 300,
+export function getCoverArtCacheKey(
+  id?: string | null,
+  size: ArtworkSize = ARTWORK_SIZE_THUMBNAIL,
 ): string | null {
-  const id = entity?.coverArt || entity?.albumId || entity?.id;
   if (!id) {
     return null;
   }
-  return `${id}-${size}`;
+  return `${id}-${size ?? "native"}`;
+}
+
+export function getArtCacheKey(
+  entity: { coverArt?: string | null; albumId?: string | null; id?: string | null } | null | undefined,
+  size: ArtworkSize = ARTWORK_SIZE_THUMBNAIL,
+): string | null {
+  const id = entity?.coverArt || entity?.albumId || entity?.id;
+  return getCoverArtCacheKey(id, size);
 }
 
 function isLikelyImageBytes(bytes: Uint8Array): boolean {

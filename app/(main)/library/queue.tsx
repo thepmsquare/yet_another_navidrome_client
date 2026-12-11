@@ -6,6 +6,7 @@ import { Appbar, Avatar, IconButton, List, Surface, Text } from "react-native-pa
 
 import { CircularProgressRing } from "@/components/CircularProgressRing";
 import { getCoverArtBaseUrl } from "@/services/api";
+import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import { getDownloadQueueState, getSongById, getSongsByIds } from "@/services/db";
 import { isNotificationPermissionGranted } from "@/services/permissions";
 import {
@@ -302,7 +303,7 @@ export default function DownloadQueueScreen() {
                 left={(props) =>
                   artUrl ? (
                     <Image
-                      source={{ uri: artUrl, cacheKey: `${song.coverArt}-300` }}
+                      source={{ uri: artUrl, cacheKey: getCoverArtCacheKey(song.coverArt, ARTWORK_SIZE_THUMBNAIL) ?? undefined }}
                       style={songsStyles.artwork}
                       contentFit="cover"
                       transition={200}
@@ -340,7 +341,7 @@ export default function DownloadQueueScreen() {
               left={(props) =>
                 artUrl ? (
                   <Image
-                    source={{ uri: artUrl, cacheKey: `${song.coverArt}-300` }}
+                    source={{ uri: artUrl, cacheKey: getCoverArtCacheKey(song.coverArt, ARTWORK_SIZE_THUMBNAIL) ?? undefined }}
                     style={songsStyles.artwork}
                     contentFit="cover"
                     transition={200}

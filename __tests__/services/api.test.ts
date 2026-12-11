@@ -877,17 +877,23 @@ describe("api service", () => {
 
       const get600ArtUrl = await getCoverArtBaseUrl(600);
       expect(get600ArtUrl("cover-123")).toContain("size=600");
+
+      const nativeUrl = getArtUrl("cover-123", null);
+      expect(nativeUrl).toContain("id=cover-123");
+      expect(nativeUrl).not.toContain("size=");
     });
 
-    it("getCoverArtBaseUrl resolves cached local cover URI before network URL", async () => {
-      (getCachedCoverArtUri as jest.Mock).mockReturnValueOnce(
+    it("getCoverArtBaseUrl resolves cached local cover URI before network URL for sized requests, but prefers server native URL when online", async () => {
+      (getCachedCoverArtUri as jest.Mock).mockReturnValue(
         "file:///data/user/0/com.thepmsquare.navidrome_client/files/cover-cache/cached-cover.jpg",
       );
       const getArtUrl = await getCoverArtBaseUrl();
-      const result = getArtUrl("cached-cover");
-      expect(result).toBe(
+      expect(getArtUrl("cached-cover")).toBe(
         "file:///data/user/0/com.thepmsquare.navidrome_client/files/cover-cache/cached-cover.jpg",
       );
+      const nativeOnlineUrl = getArtUrl("cached-cover", null);
+      expect(nativeOnlineUrl).toContain("/rest/getCoverArt.view?");
+      expect(nativeOnlineUrl).not.toContain("size=");
     });
 
     it("getCoverArtUrl returns formatted subsonic url for given cover id", async () => {

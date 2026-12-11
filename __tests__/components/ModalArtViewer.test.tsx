@@ -1,7 +1,7 @@
 import React from "react";
 import { BackHandler } from "react-native";
 import renderer, { act } from "react-test-renderer";
-import { ModalArtViewer } from "@/components/ModalArtViewer";
+import { deriveArtCacheKey, ModalArtViewer } from "@/components/ModalArtViewer";
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 32, bottom: 0, left: 0, right: 0 }),
@@ -84,5 +84,23 @@ describe("ModalArtViewer", () => {
       backHandlerCallback!();
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("deriveArtCacheKey", () => {
+  it("derives sized cache key when size query param is present", () => {
+    expect(
+      deriveArtCacheKey("https://example.com/rest/getCoverArt.view?id=al-1&size=600"),
+    ).toBe("al-1-600");
+  });
+
+  it("derives native cache key when size query param is omitted", () => {
+    expect(
+      deriveArtCacheKey("https://example.com/rest/getCoverArt.view?id=al-1"),
+    ).toBe("al-1-native");
+  });
+
+  it("derives 600 cache key for local cover-cache files", () => {
+    expect(deriveArtCacheKey("file:///data/cover-cache/al-1.jpg")).toBe("al-1-600");
   });
 });

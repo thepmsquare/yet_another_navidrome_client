@@ -10,12 +10,14 @@ import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { ModalArtViewer } from "@/components/ModalArtViewer";
 import { RichHtmlText } from "@/components/RichHtmlText";
 import { SongRow } from "@/components/SongRow";
+import { useProgressiveArtwork } from "@/hooks/useProgressiveArtwork";
 import {
   getArtistInfo,
   getCoverArtBaseUrl,
   star,
   unstar,
 } from "@/services/api";
+import { ArtworkSize } from "@/services/coverArtCache";
 import {
   getAlbumsByArtistId,
   getAllSongCacheEntries,
@@ -53,7 +55,7 @@ export default function ArtistDetailScreen() {
   );
   const [isArtModalVisible, setIsArtModalVisible] = useState(false);
   const [getArtUrl, setGetArtUrl] = useState<
-    ((artId?: string | null, size?: number) => string | null) | null
+    ((artId?: string | null, size?: ArtworkSize) => string | null) | null
   >(null);
 
   const albums: AlbumID3[] = useMemo(() => {
@@ -151,18 +153,16 @@ export default function ArtistDetailScreen() {
 
   const isStarred = !!artist?.starred;
 
-  let artistArtUri: string | null = null;
-  let artistModalArtUri: string | null = null;
-  if (artist?.artistImageUrl && artist.artistImageUrl.startsWith("http")) {
-    artistArtUri = artist.artistImageUrl;
-    artistModalArtUri = artist.artistImageUrl;
-  } else if (artistInfo?.largeImageUrl) {
-    artistArtUri = artistInfo.largeImageUrl;
-    artistModalArtUri = artistInfo.largeImageUrl;
-  } else if (getArtUrl && artist?.coverArt) {
-    artistArtUri = getArtUrl(artist.coverArt);
-    artistModalArtUri = getArtUrl(artist.coverArt, 1080);
-  }
+  const externalArtistArtUri =
+    artist?.artistImageUrl && artist.artistImageUrl.startsWith("http")
+      ? artist.artistImageUrl
+      : (artistInfo?.largeImageUrl ?? null);
+  const { uri: artistArtUri, cacheKey: artistArtCacheKey } =
+    useProgressiveArtwork(
+      artist?.coverArt,
+      getArtUrl,
+      externalArtistArtUri,
+    );
 
   return (
     <Surface style={artistDetailStyles.page}>
@@ -209,11 +209,7 @@ export default function ArtistDetailScreen() {
             <View style={artistDetailStyles.headerInfoContainer}>
               {artistArtUri ? (
                 <Pressable
-                  onPress={() => {
-                    if (artistModalArtUri) {
-                      setIsArtModalVisible(true);
-                    }
-                  }}
+                  onPress={() => setIsArtModalVisible(true)}
                   style={({ pressed }) => [pressed && { opacity: 0.88 }]}
                   accessibilityRole="button"
                   accessibilityLabel="artist artwork, tap to view full size"
@@ -221,7 +217,7 @@ export default function ArtistDetailScreen() {
                   <Image
                     source={{
                       uri: artistArtUri,
-                      cacheKey: `${artist?.coverArt ?? id}-300`,
+                      cacheKey: artistArtCacheKey,
                     }}
                     style={artistDetailStyles.artistImage}
                     contentFit="cover"
@@ -354,7 +350,8 @@ export default function ArtistDetailScreen() {
 
       <ModalArtViewer
         isVisible={isArtModalVisible}
-        artUrl={artistModalArtUri}
+        artUrl={artistArtUri}
+        cacheKey={artistArtCacheKey}
         onClose={() => setIsArtModalVisible(false)}
       />
     </Surface>

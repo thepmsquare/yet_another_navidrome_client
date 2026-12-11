@@ -19,7 +19,10 @@ import {
 import { DraggableList } from "@/components/DraggableList";
 import { PlaybackQueueSongRow } from "@/components/PlaybackQueueSongRow";
 import { getCoverArtBaseUrl } from "@/services/api";
-import { getArtCacheKey } from "@/services/coverArtCache";
+import {
+  ARTWORK_SIZE_THUMBNAIL,
+  getArtCacheKey,
+} from "@/services/coverArtCache";
 import {
   clearQueue,
   moveQueueItem,
@@ -133,9 +136,9 @@ export function PlaybackQueueView({
     const title = activeSong?.title || currentTrack?.title || "unknown track";
     const artist = activeSong?.artist || currentTrack?.artist || "unknown artist";
     const coverArt = activeSong?.coverArt || currentTrack?.coverArt;
-    const artUrl = getArtUrl && coverArt ? getArtUrl(coverArt, 120) : null;
+    const artUrl = getArtUrl && coverArt ? getArtUrl(coverArt, ARTWORK_SIZE_THUMBNAIL) : null;
 
-    const artKey = getArtCacheKey(activeSong || currentTrack, 120);
+    const artKey = getArtCacheKey(activeSong || currentTrack, ARTWORK_SIZE_THUMBNAIL);
 
     return (
       <View style={playbackQueueStyles.nowPlayingSection}>

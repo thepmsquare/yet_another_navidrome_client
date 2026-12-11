@@ -6,6 +6,11 @@ import { Avatar, IconButton, Text, TouchableRipple } from "react-native-paper";
 
 import { AlbumContextMenuModal } from "@/components/AlbumContextMenuModal";
 import { getCoverArtBaseUrl } from "@/services/api";
+import {
+  ARTWORK_SIZE_THUMBNAIL,
+  ArtworkSize,
+  getCoverArtCacheKey,
+} from "@/services/coverArtCache";
 import { AlbumID3, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
 import { shape, spacing } from "@/utils/spacing";
@@ -14,7 +19,7 @@ export interface AlbumRowProps {
   album: AlbumID3;
   onPress?: () => void;
   onLongPress?: () => void;
-  getArtUrl?: ((id?: string | null) => string | null) | null;
+  getArtUrl?: ((id?: string | null, size?: ArtworkSize) => string | null) | null;
   showMoreButton?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -75,7 +80,7 @@ export function AlbumRow({
 
   const artUrl = useMemo(() => {
     if (!getArtUrl) return null;
-    return getArtUrl(album.coverArt);
+    return getArtUrl(album.coverArt, ARTWORK_SIZE_THUMBNAIL);
   }, [getArtUrl, album.coverArt]);
 
   const a11yLabel = useMemo(() => {
@@ -99,7 +104,7 @@ export function AlbumRow({
           <View style={styles.artworkContainer}>
             {artUrl ? (
               <Image
-                source={{ uri: artUrl, cacheKey: `${album.coverArt}-300` }}
+                source={{ uri: artUrl, cacheKey: getCoverArtCacheKey(album.coverArt, ARTWORK_SIZE_THUMBNAIL) ?? undefined }}
                 style={styles.artwork}
                 contentFit="cover"
                 transition={200}
