@@ -1508,6 +1508,9 @@ const TEST_AUDIO_SOURCE = require("@/assets/sounds/test.wav");
 export async function playTestSound(): Promise<void> {
   try {
     const resolved = Image.resolveAssetSource(TEST_AUDIO_SOURCE);
+    if (!resolved?.uri) {
+      throw new Error("failed to resolve test audio asset uri");
+    }
     await nativePlayTestSound(resolved.uri);
   } catch (error) {
     console.error("failed to play test sound:", error);

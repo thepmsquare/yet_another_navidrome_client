@@ -15,6 +15,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.RawResourceDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -179,26 +180,54 @@ class AudioPlaybackModule : Module() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
+          val parsedUri = Uri.parse(url)
+          val mediaUri = if (parsedUri.scheme.isNullOrBlank()) {
+            val resId = context.resources.getIdentifier(url, "raw", context.packageName)
+            if (resId == 0) {
+              promise.reject("ERR_RESOURCE_NOT_FOUND", "Audio resource not found: $url", null)
+              return@post
+            }
+            RawResourceDataSource.buildRawResourceUri(resId)
+          } else {
+            parsedUri
+          }
+
+          var promiseSettled = false
+          val settleResolve = {
+            if (!promiseSettled) {
+              promiseSettled = true
+              promise.resolve(null)
+            }
+          }
+          val settleReject = { code: String, msg: String, cause: Throwable? ->
+            if (!promiseSettled) {
+              promiseSettled = true
+              promise.reject(code, msg, cause)
+            }
+          }
+
           player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-              if (playbackState == Player.STATE_ENDED) {
+              if (playbackState == Player.STATE_READY) {
+                settleResolve()
+              } else if (playbackState == Player.STATE_ENDED) {
+                settleResolve()
                 releaseTestPlayer()
               }
             }
 
             override fun onPlayerError(error: PlaybackException) {
               android.util.Log.w(TAG, "Test sound error: ${error.errorCodeName}", error)
+              settleReject("ERR_PLAY_TEST_SOUND", error.message ?: error.errorCodeName, error)
               releaseTestPlayer()
             }
           })
 
-          val mediaItem = MediaItem.fromUri(Uri.parse(url))
+          val mediaItem = MediaItem.fromUri(mediaUri)
           player.setMediaItem(mediaItem)
           player.prepare()
           player.playWhenReady = true
           testPlayer = player
-
-          promise.resolve(null)
         } catch (e: Exception) {
           android.util.Log.e(TAG, "Error playing test sound: ${e.message}", e)
           releaseTestPlayer()
