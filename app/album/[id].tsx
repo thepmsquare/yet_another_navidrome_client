@@ -1,11 +1,12 @@
 import { Image } from "expo-image";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, RefreshControl, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import { Appbar, Avatar, Surface, Text } from "react-native-paper";
 
 import { AppBottomBar, TabKey } from "@/components/AppBottomBar";
 import { DetailActionsRow } from "@/components/DetailActionsRow";
+import { ModalArtViewer } from "@/components/ModalArtViewer";
 import { SongRow } from "@/components/SongRow";
 import { getAlbum, getCoverArtBaseUrl } from "@/services/api";
 import {
@@ -38,8 +39,9 @@ export default function AlbumDetailScreen() {
   const [cacheEntries, setCacheEntries] = useState<Map<string, SongCacheRow>>(() =>
     getAllSongCacheEntries(),
   );
+  const [isArtModalVisible, setIsArtModalVisible] = useState(false);
   const [getArtUrl, setGetArtUrl] = useState<
-    ((artId?: string | null) => string | null) | null
+    ((artId?: string | null, size?: number) => string | null) | null
   >(null);
 
   const onRefresh = useCallback(() => {
@@ -94,6 +96,8 @@ export default function AlbumDetailScreen() {
   }, []);
 
   const artUrl = album && getArtUrl ? getArtUrl(album.coverArt) : null;
+  const modalArtUrl =
+    album && getArtUrl ? getArtUrl(album.coverArt, 1080) : null;
 
   return (
     <Surface style={albumDetailStyles.page}>
@@ -132,13 +136,24 @@ export default function AlbumDetailScreen() {
           album ? (
             <View style={albumDetailStyles.albumInfoContainer}>
               {artUrl ? (
-                <Image
-                  source={{ uri: artUrl, cacheKey: `${album.coverArt}-300` }}
-                  style={albumDetailStyles.coverArt}
-                  contentFit="cover"
-                  transition={200}
-                  cachePolicy="memory-disk"
-                />
+                <Pressable
+                  onPress={() => {
+                    if (modalArtUrl) {
+                      setIsArtModalVisible(true);
+                    }
+                  }}
+                  style={({ pressed }) => [pressed && { opacity: 0.88 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="album artwork, tap to view full size"
+                >
+                  <Image
+                    source={{ uri: artUrl, cacheKey: `${album.coverArt}-300` }}
+                    style={albumDetailStyles.coverArt}
+                    contentFit="cover"
+                    transition={200}
+                    cachePolicy="memory-disk"
+                  />
+                </Pressable>
               ) : (
                 <Avatar.Icon size={120} icon="album" />
               )}
@@ -206,6 +221,12 @@ export default function AlbumDetailScreen() {
       />
 
       <AppBottomBar activeTab={(from as TabKey) ?? "library"} />
+
+      <ModalArtViewer
+        isVisible={isArtModalVisible}
+        artUrl={modalArtUrl}
+        onClose={() => setIsArtModalVisible(false)}
+      />
     </Surface>
   );
 }

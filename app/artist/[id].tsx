@@ -1,12 +1,13 @@
 import { Image } from "expo-image";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, RefreshControl, TouchableOpacity, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, TouchableOpacity, View } from "react-native";
 import { Appbar, Avatar, Surface, Text } from "react-native-paper";
 
 import { AlbumCard } from "@/components/AlbumCard";
 import { AppBottomBar, TabKey } from "@/components/AppBottomBar";
 import { DetailActionsRow } from "@/components/DetailActionsRow";
+import { ModalArtViewer } from "@/components/ModalArtViewer";
 import { RichHtmlText } from "@/components/RichHtmlText";
 import { SongRow } from "@/components/SongRow";
 import {
@@ -50,8 +51,9 @@ export default function ArtistDetailScreen() {
   const [cacheEntries, setCacheEntries] = useState<Map<string, SongCacheRow>>(
     () => getAllSongCacheEntries(),
   );
+  const [isArtModalVisible, setIsArtModalVisible] = useState(false);
   const [getArtUrl, setGetArtUrl] = useState<
-    ((artId?: string | null) => string | null) | null
+    ((artId?: string | null, size?: number) => string | null) | null
   >(null);
 
   const albums: AlbumID3[] = useMemo(() => {
@@ -150,12 +152,16 @@ export default function ArtistDetailScreen() {
   const isStarred = !!artist?.starred;
 
   let artistArtUri: string | null = null;
+  let artistModalArtUri: string | null = null;
   if (artist?.artistImageUrl && artist.artistImageUrl.startsWith("http")) {
     artistArtUri = artist.artistImageUrl;
+    artistModalArtUri = artist.artistImageUrl;
   } else if (artistInfo?.largeImageUrl) {
     artistArtUri = artistInfo.largeImageUrl;
+    artistModalArtUri = artistInfo.largeImageUrl;
   } else if (getArtUrl && artist?.coverArt) {
     artistArtUri = getArtUrl(artist.coverArt);
+    artistModalArtUri = getArtUrl(artist.coverArt, 1080);
   }
 
   return (
@@ -202,16 +208,27 @@ export default function ArtistDetailScreen() {
           <View>
             <View style={artistDetailStyles.headerInfoContainer}>
               {artistArtUri ? (
-                <Image
-                  source={{
-                    uri: artistArtUri,
-                    cacheKey: `${artist?.coverArt ?? id}-300`,
+                <Pressable
+                  onPress={() => {
+                    if (artistModalArtUri) {
+                      setIsArtModalVisible(true);
+                    }
                   }}
-                  style={artistDetailStyles.artistImage}
-                  contentFit="cover"
-                  transition={200}
-                  cachePolicy="memory-disk"
-                />
+                  style={({ pressed }) => [pressed && { opacity: 0.88 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="artist artwork, tap to view full size"
+                >
+                  <Image
+                    source={{
+                      uri: artistArtUri,
+                      cacheKey: `${artist?.coverArt ?? id}-300`,
+                    }}
+                    style={artistDetailStyles.artistImage}
+                    contentFit="cover"
+                    transition={200}
+                    cachePolicy="memory-disk"
+                  />
+                </Pressable>
               ) : (
                 <Avatar.Icon
                   size={150}
@@ -334,6 +351,12 @@ export default function ArtistDetailScreen() {
       />
 
       <AppBottomBar activeTab={(from as TabKey) ?? "library"} />
+
+      <ModalArtViewer
+        isVisible={isArtModalVisible}
+        artUrl={artistModalArtUri}
+        onClose={() => setIsArtModalVisible(false)}
+      />
     </Surface>
   );
 }

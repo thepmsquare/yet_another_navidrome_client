@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, RefreshControl, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import {
   ActivityIndicator,
   Appbar,
@@ -11,6 +11,7 @@ import {
 } from "react-native-paper";
 
 import { DetailActionsRow } from "@/components/DetailActionsRow";
+import { ModalArtViewer } from "@/components/ModalArtViewer";
 import { SongRow } from "@/components/SongRow";
 import {
   getCoverArtBaseUrl,
@@ -55,8 +56,9 @@ export default function PlaylistDetailScreen() {
   const [cacheEntries, setCacheEntries] = useState<Map<string, SongCacheRow>>(
     () => getAllSongCacheEntries(),
   );
+  const [isArtModalVisible, setIsArtModalVisible] = useState(false);
   const [getArtUrl, setGetArtUrl] = useState<
-    ((artId?: string | null) => string | null) | null
+    ((artId?: string | null, size?: number) => string | null) | null
   >(null);
 
   useFocusEffect(
@@ -152,6 +154,8 @@ export default function PlaylistDetailScreen() {
   }, [canEdit, playlist, router]);
 
   const artUrl = playlist && getArtUrl ? getArtUrl(playlist.coverArt) : null;
+  const modalArtUrl =
+    playlist && getArtUrl ? getArtUrl(playlist.coverArt, 1080) : null;
 
   return (
     <Surface style={playlistDetailStyles.page}>
@@ -197,13 +201,24 @@ export default function PlaylistDetailScreen() {
           playlist ? (
             <View style={playlistDetailStyles.playlistInfoContainer}>
               {artUrl ? (
-                <Image
-                  source={{ uri: artUrl, cacheKey: `${playlist.coverArt}-300` }}
-                  style={playlistDetailStyles.coverArt}
-                  contentFit="cover"
-                  transition={200}
-                  cachePolicy="memory-disk"
-                />
+                <Pressable
+                  onPress={() => {
+                    if (modalArtUrl) {
+                      setIsArtModalVisible(true);
+                    }
+                  }}
+                  style={({ pressed }) => [pressed && { opacity: 0.88 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="playlist artwork, tap to view full size"
+                >
+                  <Image
+                    source={{ uri: artUrl, cacheKey: `${playlist.coverArt}-300` }}
+                    style={playlistDetailStyles.coverArt}
+                    contentFit="cover"
+                    transition={200}
+                    cachePolicy="memory-disk"
+                  />
+                </Pressable>
               ) : (
                 <Avatar.Icon size={120} icon="playlist-music" />
               )}
@@ -271,6 +286,12 @@ export default function PlaylistDetailScreen() {
             initialCacheEntry={cacheEntries.get(item.id) ?? null}
           />
         )}
+      />
+
+      <ModalArtViewer
+        isVisible={isArtModalVisible}
+        artUrl={modalArtUrl}
+        onClose={() => setIsArtModalVisible(false)}
       />
     </Surface>
   );

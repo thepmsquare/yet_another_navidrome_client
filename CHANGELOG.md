@@ -1,5 +1,15 @@
 # changelog
 
+## unreleased
+
+### user release notes
+
+- allow tapping album, artist, and playlist cover artwork to view it full screen.
+
+### internal notes
+
+- wire ModalArtViewer into AlbumDetailScreen, ArtistDetailScreen, and PlaylistDetailScreen, and guard handleArtPress in PlayerScreen when artwork URL is unavailable.
+
 ## 2.46.1+96
 
 ### user release notes
