@@ -73,6 +73,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "./plugins/withAndroidDebugSymbols",
     "./plugins/withAndroidR8Optimization",
     "./plugins/withAndroidEdgeToEdgeStyles",
+    "./plugins/withRemoveStoragePermissions",
   ],
   experiments: {
     typedRoutes: true,
