@@ -1,6 +1,5 @@
-import React from "react";
-import renderer from "react-test-renderer";
 import { Button, Switch, Text } from "react-native-paper";
+import renderer from "react-test-renderer";
 
 jest.mock("react-native-reanimated", () => {
   const { View } = require("react-native");
@@ -20,7 +19,11 @@ jest.mock("react-native-gesture-handler", () => {
   const { View } = require("react-native");
   return {
     GestureDetector: ({ children, gesture }: any) =>
-      React.createElement(View, { testID: "gesture-detector", gesture }, children),
+      React.createElement(
+        View,
+        { testID: "gesture-detector", gesture },
+        children,
+      ),
     Gesture: {
       Pan: () => {
         const panObj: any = {
@@ -37,7 +40,6 @@ jest.mock("react-native-gesture-handler", () => {
 });
 
 import SettingsScreen from "@/app/(main)/settings";
-import * as api from "@/services/api";
 import * as db from "@/services/db";
 import * as player from "@/services/player";
 import { APP_VERSION, APP_VERSION_CODE } from "@/utils/constants";
@@ -48,6 +50,7 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({
     replace: mockReplace,
   }),
+  useFocusEffect: (cb: () => void) => require("react").useEffect(cb, [cb]),
 }));
 
 jest.mock("@/utils/haptics", () => ({
@@ -322,8 +325,12 @@ describe("SettingsScreen", () => {
     const root = tree.root;
     const texts = root.findAllByType(Text).map((t: any) => t.props.children);
     expect(texts).toContain("automatically make available offline");
-    expect(texts).toContain("automatically make songs available offline while streaming");
-    expect(texts.some((t: any) => typeof t === "string" && /cache/i.test(t))).toBe(false);
+    expect(texts).toContain(
+      "automatically make songs available offline while streaming",
+    );
+    expect(
+      texts.some((t: any) => typeof t === "string" && /cache/i.test(t)),
+    ).toBe(false);
   });
 
   it("prompts confirmation when toggling off auto-offline with cached songs", async () => {
@@ -363,7 +370,9 @@ describe("SettingsScreen", () => {
     const root = tree.root;
     const buttons = root.findAllByType(Button);
     const syncBtn = buttons.find((b: any) => b.props.children === "sync");
-    const forceSyncBtn = buttons.find((b: any) => b.props.children === "force sync");
+    const forceSyncBtn = buttons.find(
+      (b: any) => b.props.children === "force sync",
+    );
 
     expect(syncBtn).toBeUndefined();
     expect(forceSyncBtn).toBeUndefined();
@@ -422,14 +431,12 @@ describe("SettingsScreen", () => {
 
     expect(texts).toContain("legacy offline downloads");
 
-    const deleteBtn = root
-      .findAllByType(Button)
-      .find((b: any) => {
-        const text = Array.isArray(b.props.children)
-          ? b.props.children.join("")
-          : b.props.children;
-        return text === "delete legacy downloads";
-      });
+    const deleteBtn = root.findAllByType(Button).find((b: any) => {
+      const text = Array.isArray(b.props.children)
+        ? b.props.children.join("")
+        : b.props.children;
+      return text === "delete legacy downloads";
+    });
     expect(deleteBtn).toBeDefined();
   });
 

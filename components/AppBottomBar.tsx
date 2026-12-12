@@ -119,7 +119,7 @@ export function AppBottomBar({
       unsubAuth();
       unsubSync();
     };
-  }, []);
+  }, [setBottomBarHeight]);
 
   const standaloneNavState = useMemo(
     () => ({

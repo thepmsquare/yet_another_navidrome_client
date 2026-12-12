@@ -1,5 +1,18 @@
 # changelog
 
+## 2.47.0+98
+
+### user release notes
+
+- see how much space the app and your downloaded music use in settings.
+- remove unused phone storage permissions so the app asks for less access.
+
+### internal notes
+
+- add native `storagestats` expo module (`storagestatsmanager`, `statfs`, `os.lstat` allocated block usage), `services/storagebreakdown.ts`, and `components/storagebreakdownsection.tsx` in settings.
+- add `withremovestoragepermissions` config plugin in `app.config.ts` to strip `read_external_storage` and `write_external_storage` merged from `expo-file-system` and `expo-image`.
+- add `usefocuseffect` to `expo-router` mock in `settings.test.tsx` and fix `useeffect` dependencies in `appbottombar.tsx`.
+
 ## 2.46.2+97
 
 ### user release notes
