@@ -57,6 +57,21 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
 - [ ] **storage breakdown & cache management screen** (`off-6`)
   - **task:** show disk usage by manual downloads, auto-cache, artwork, and database. sort by artist/album. bulk prune/delete.
 
+- [ ] **storage breakdown actions**
+  - **context:** the storage breakdown section in [`app/(main)/settings.tsx`](<./app/(main)/settings.tsx>) is currently display-only.
+  - **task:** add user-triggered actions to clear cached songs, clear artwork, clear temporary files, and remove all downloads.
+
+- [ ] **startup sweep of stale `.tmp` files**
+  - **task:** sweep stale `.tmp` files in `manual-cache`, `auto-cache`, and `cover-cache` at startup only when older than a safe age threshold and not belonging to an active download.
+
+- [x] **align js and native cover-art filename encoding & `.tmp` handling**
+  - **context:** [`services/coverArtCache.ts`](./services/coverArtCache.ts) and [`AudioPlaybackService.kt`](./modules/audio-playback/android/src/main/java/expo/modules/audioplayback/AudioPlaybackService.kt) both write to `filesDir/cover-cache`.
+  - **task:** verified that js and kotlin filename encoding match and android `renameTo` replaces an existing file atomically; no action needed.
+
+- [ ] **image cache disk size cap**
+  - **context:** `expo-image` and `Glide` share `cacheDir/image_manager_disk_cache` using Glide's default disk cache configuration.
+  - **task:** audit the default glide disk cache limit and evaluate setting an explicit cap.
+
 - [ ] **incremental / delta library sync** (`off-8`)
   - **context:** [`client_app_sync()`](./services/api.ts) pulls the entire library each sync.
   - **task:** use `getScanStatus` / server scan timestamps to fetch only changed albums and tracks since the last sync.
@@ -94,6 +109,10 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
 
 - [ ] **backup profile credentials encryption** (`sec-2`)
   - **task:** optional passphrase-based encryption for exported profiles. `sec-1` provides the disclosure.
+
+- [ ] **move non-secret settings out of securestore**
+  - **context:** non-secret preferences (`home_sections`, `last_seen_version_code`, `legacy_cache_prompt_dismissed`, `legacy_cache_cleared_bytes`, and `stop_playback_on_task_removed`) are currently stored in `expo-secure-store`.
+  - **task:** migrate those keys into sqlite `sync_meta` (keeping `stop_playback_on_task_removed` mirrored in native `SharedPreferences`), leaving only credentials (`serverUrl`, `username`, `password`, `serverUrls`, `labels`, `subsonicVersion`) in secure store. requires a one-time migration and updates to [`services/backup.ts`](./services/backup.ts) export/import (preserving compatibility with older backups), [`services/session.ts`](./services/session.ts), and `services/migration/*`.
 
 ## architecture & code health
 

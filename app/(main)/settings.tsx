@@ -17,6 +17,7 @@ import {
 
 import { ChangelogModal } from "@/components/ChangelogModal";
 import { DraggableList } from "@/components/DraggableList";
+import { StorageBreakdownSection } from "@/components/StorageBreakdownSection";
 import { exportBackupToFile } from "@/services/backup";
 import {
   addServerUrl,
@@ -976,6 +977,8 @@ export default function SettingsScreen() {
             </Button>
           </Surface>
         )}
+
+        <StorageBreakdownSection />
 
         <Surface
           elevation={0}

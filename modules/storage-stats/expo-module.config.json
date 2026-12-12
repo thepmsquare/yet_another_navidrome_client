@@ -1,0 +1,8 @@
+{
+  "name": "storage-stats",
+  "platforms": ["android"],
+  "android": {
+    "package": "expo.modules.storagestats",
+    "modules": ["expo.modules.storagestats.StorageStatsModule"]
+  }
+}
