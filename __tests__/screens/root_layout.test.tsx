@@ -2,6 +2,7 @@ import React from "react";
 import renderer, { act } from "react-test-renderer";
 
 import RootLayout from "@/app/_layout";
+import { ping } from "@/services/api";
 import { runLegacyMigration } from "@/services/migration";
 import { showSnackbar } from "@/services/snackbar";
 import * as SecureStore from "expo-secure-store";
@@ -17,6 +18,7 @@ jest.mock("@/services/migration", () => ({
 
 jest.mock("@/services/api", () => ({
   subscribeAuthState: jest.fn(() => jest.fn()),
+  ping: jest.fn(),
 }));
 
 jest.mock("@/services/songCache", () => ({
@@ -116,6 +118,7 @@ jest.mock("expo-router", () => {
 const mockMigrate = runLegacyMigration as jest.Mock;
 const mockGetItem = SecureStore.getItemAsync as jest.Mock;
 const mockSetItem = SecureStore.setItemAsync as jest.Mock;
+const mockPing = ping as jest.Mock;
 
 describe("RootLayout credential migration", () => {
   beforeEach(() => {
@@ -125,6 +128,29 @@ describe("RootLayout credential migration", () => {
     mockMigrate.mockResolvedValue({ status: "already-complete" });
     mockGetItem.mockResolvedValue(null);
     mockSetItem.mockResolvedValue(undefined);
+    mockPing.mockResolvedValue({ serverVersion: "0.54.0" });
+  });
+
+  it("fetches and saves the Navidrome version for an existing session when missing", async () => {
+    mockGetItem.mockImplementation(async (key: string) => {
+      if (key === "serverUrl") return "https://music.example.com";
+      if (key === "subsonicVersion" || key === "username" || key === "password") {
+        return "stored-value";
+      }
+      return null;
+    });
+
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<RootLayout />);
+    });
+
+    expect(mockPing).toHaveBeenCalledWith("https://music.example.com");
+    expect(mockSetItem).toHaveBeenCalledWith("navidromeVersion", "0.54.0");
+
+    await act(async () => {
+      tree!.unmount();
+    });
   });
 
   it("runs the migration before restoring the session", async () => {

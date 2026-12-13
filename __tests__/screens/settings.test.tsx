@@ -62,6 +62,7 @@ jest.mock("expo-secure-store", () => ({
     if (key === "username") return Promise.resolve("testuser");
     if (key === "serverUrl") return Promise.resolve("https://example.com");
     if (key === "subsonicVersion") return Promise.resolve("1.16.1");
+    if (key === "navidromeVersion") return Promise.resolve("0.54.0");
     return Promise.resolve(null);
   }),
   setItemAsync: jest.fn().mockResolvedValue(undefined),

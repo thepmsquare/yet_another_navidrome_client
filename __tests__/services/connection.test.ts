@@ -211,10 +211,12 @@ describe("connection service", () => {
         status: "ok",
         version: "1.16.1",
         type: "navidrome",
+        serverVersion: "0.54.0",
       });
 
       const result = await pingServerUrl("http://navidrome.org");
       expect(result.version).toBe("1.16.1");
+      expect(result.serverVersion).toBe("0.54.0");
       expect(result.latencyMs).toBeGreaterThanOrEqual(0);
     });
 

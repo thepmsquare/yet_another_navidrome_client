@@ -156,6 +156,11 @@ export default function ConnectScreen() {
       const chosenLabel = winner.candidate.label ?? "server url";
 
       await SecureStore.setItemAsync("subsonicVersion", winner.version);
+      if (winner.serverVersion) {
+        await SecureStore.setItemAsync("navidromeVersion", winner.serverVersion);
+      } else {
+        await SecureStore.deleteItemAsync("navidromeVersion");
+      }
       await SecureStore.setItemAsync("serverUrl", chosenUrl);
       await SecureStore.setItemAsync("serverUrlLabel", chosenLabel);
       await SecureStore.setItemAsync(
@@ -245,6 +250,11 @@ export default function ConnectScreen() {
 
       const winner = await pingFastestServer(candidateUrls);
       await SecureStore.setItemAsync("subsonicVersion", winner.version);
+      if (winner.serverVersion) {
+        await SecureStore.setItemAsync("navidromeVersion", winner.serverVersion);
+      } else {
+        await SecureStore.deleteItemAsync("navidromeVersion");
+      }
       await SecureStore.setItemAsync("serverUrl", winner.candidate.url);
       await SecureStore.setItemAsync(
         "serverUrlLabel",
@@ -340,6 +350,11 @@ export default function ConnectScreen() {
       ];
       const winner = await pingFastestServer(demoCandidates);
       await SecureStore.setItemAsync("subsonicVersion", winner.version);
+      if (winner.serverVersion) {
+        await SecureStore.setItemAsync("navidromeVersion", winner.serverVersion);
+      } else {
+        await SecureStore.deleteItemAsync("navidromeVersion");
+      }
       await SecureStore.setItemAsync("serverUrl", winner.candidate.url);
       await SecureStore.setItemAsync(
         "serverUrlLabel",

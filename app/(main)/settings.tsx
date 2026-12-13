@@ -104,6 +104,7 @@ export default function SettingsScreen() {
   const audioDevice = useAudioOutputDevice();
   const { isPlaying } = usePlayerState();
   const [subsonicVersion, setSubsonicVersion] = useState<string | null>(null);
+  const [navidromeVersion, setNavidromeVersion] = useState<string | null>(null);
   const [serverUrl, setServerUrl] = useState<string | null>(null);
   const [username, setUsername] = useState<string | null>(null);
   const [changelogVisible, setChangelogVisible] = useState(false);
@@ -158,9 +159,12 @@ export default function SettingsScreen() {
   useEffect(() => {
     async function loadData() {
       const version = await SecureStore.getItemAsync("subsonicVersion");
+      const navidromeServerVersion =
+        await SecureStore.getItemAsync("navidromeVersion");
       const url = await SecureStore.getItemAsync("serverUrl");
       const user = await SecureStore.getItemAsync("username");
       setSubsonicVersion(version);
+      setNavidromeVersion(navidromeServerVersion);
       setServerUrl(url);
       setUsername(user);
 
@@ -603,6 +607,20 @@ export default function SettingsScreen() {
             </Text>
             <Text variant="bodyMedium" style={settingsStyles.infoValue}>
               {subsonicVersion}
+            </Text>
+          </View>
+          <View style={settingsStyles.infoRow}>
+            <Text
+              variant="labelLarge"
+              style={[
+                settingsStyles.infoLabel,
+                { color: theme.colors.onSurfaceVariant },
+              ]}
+            >
+              navidrome version
+            </Text>
+            <Text variant="bodyMedium" style={settingsStyles.infoValue}>
+              {navidromeVersion ?? "unknown"}
             </Text>
           </View>
           <View style={settingsStyles.infoRow}>

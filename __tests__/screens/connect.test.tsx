@@ -33,7 +33,10 @@ jest.mock("expo-clipboard", () => ({
 }));
 
 jest.mock("@/services/api", () => {
-  const pingMock = jest.fn().mockResolvedValue({ version: "1.16.1" });
+  const pingMock = jest.fn().mockResolvedValue({
+    version: "1.16.1",
+    serverVersion: "0.54.0",
+  });
   return {
     ping: pingMock,
     pingFastestServer: jest.fn().mockImplementation(async (candidates: any[]) => {
@@ -43,6 +46,7 @@ jest.mock("@/services/api", () => {
         candidate,
         latencyMs: 10,
         version: res.version,
+        serverVersion: res.serverVersion,
       };
     }),
     login: jest.fn().mockResolvedValue(undefined),
@@ -133,6 +137,10 @@ describe("ConnectScreen - handleImportProfile", () => {
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
       "password",
       "password123",
+    );
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      "navidromeVersion",
+      "0.54.0",
     );
 
     // Verify settings applied

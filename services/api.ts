@@ -1,5 +1,13 @@
 import { Image } from "expo-image";
+import * as SecureStore from "expo-secure-store";
 
+import {
+  addSyncCancelListener,
+  startSyncForegroundService,
+  stopSyncForegroundService,
+  updateSyncProgress,
+} from "@/modules/sync-service";
+import { getCachedCoverArtUri } from "@/services/coverArtCache";
 import {
   appendSongToPlaylist,
   beginSyncStaging,
@@ -26,7 +34,6 @@ import {
   deleteSongFromCache,
   refreshCachedCoverArtForAllSongs,
 } from "@/services/songCache";
-import { isSmartPlaylist } from "@/utils/playlist";
 import {
   AddSongToPlaylistsResult,
   AlbumID3,
@@ -44,6 +51,7 @@ import {
   Search3Params,
   SearchResult3,
   ServerCredentials,
+  ServerUrlItem,
   SetRatingParams,
   StarParams,
   StructuredLyrics,
@@ -60,23 +68,15 @@ import {
   SyncResult,
   UnstarParams,
   UpdatePlaylistParams,
-  ServerUrlItem,
 } from "@/types";
-import { APP_FULL_NAME } from "@/utils/constants";
-import { createAuthToken, generateSalt } from "@/utils/crypto";
-import * as SecureStore from "expo-secure-store";
-import { getCachedCoverArtUri } from "@/services/coverArtCache";
 import {
+  APP_FULL_NAME,
   ARTWORK_SIZE_NATIVE,
   ARTWORK_SIZE_THUMBNAIL,
   ArtworkSize,
 } from "@/utils/constants";
-import {
-  addSyncCancelListener,
-  startSyncForegroundService,
-  stopSyncForegroundService,
-  updateSyncProgress,
-} from "@/modules/sync-service";
+import { createAuthToken, generateSalt } from "@/utils/crypto";
+import { isSmartPlaylist } from "@/utils/playlist";
 
 function getRestBaseUrl(rawUrl: string): string {
   const cleanUrl = rawUrl.replace(/\/+$/, "");
@@ -151,6 +151,7 @@ export interface PingServerResult {
   candidate: ServerUrlItem;
   latencyMs: number;
   version: string;
+  serverVersion?: string;
 }
 
 export async function pingFastestServer(
@@ -168,6 +169,7 @@ export async function pingFastestServer(
       candidate,
       latencyMs: Date.now() - start,
       version: res.version,
+      ...(res.serverVersion ? { serverVersion: res.serverVersion } : {}),
     };
   }
 
@@ -179,15 +181,15 @@ export async function pingFastestServer(
         candidate,
         latencyMs: Date.now() - start,
         version: res.version,
+        ...(res.serverVersion ? { serverVersion: res.serverVersion } : {}),
       };
     }),
   );
 
   const successful = pingResults
     .filter(
-      (
-        r,
-      ): r is PromiseFulfilledResult<PingServerResult> => r.status === "fulfilled",
+      (r): r is PromiseFulfilledResult<PingServerResult> =>
+        r.status === "fulfilled",
     )
     .map((r) => r.value)
     .sort((a, b) => a.latencyMs - b.latencyMs);
@@ -287,7 +289,6 @@ export function notifyPlayStatsUpdated(): void {
   });
 }
 
-
 export async function search3(params: Search3Params): Promise<SearchResult3> {
   const creds = await getStoredCredentials();
   const restBase = getRestBaseUrl(creds.serverUrl);
@@ -379,7 +380,12 @@ export async function client_app_sync(
   }
 
   notifySyncState(true);
-  startSyncForegroundService("syncing library", "checking for updates...", 0, 0);
+  startSyncForegroundService(
+    "syncing library",
+    "checking for updates...",
+    0,
+    0,
+  );
 
   let isCancelled = false;
   const cancelSub = addSyncCancelListener(() => {
@@ -560,7 +566,11 @@ export async function client_app_sync(
 
             const concurrency = 3;
             let completed = 0;
-            for (let i = 0; i < toFetch.length && !isCancelled; i += concurrency) {
+            for (
+              let i = 0;
+              i < toFetch.length && !isCancelled;
+              i += concurrency
+            ) {
               const chunk = toFetch.slice(i, i + concurrency);
               await Promise.all(
                 chunk.map(async (pl) => {
@@ -645,7 +655,12 @@ export async function client_app_sync(
       }
 
       if (force) {
-        updateSyncProgress("syncing library", "refreshing cached artwork...", 0, 0);
+        updateSyncProgress(
+          "syncing library",
+          "refreshing cached artwork...",
+          0,
+          0,
+        );
         const artRefreshController = new AbortController();
         const artCancelSub = addSyncCancelListener(() => {
           artRefreshController.abort();
@@ -695,7 +710,6 @@ export async function client_app_sync(
     notifySyncState(false);
   }
 }
-
 
 export async function getCoverArtUrl(
   id: string,
@@ -800,7 +814,11 @@ export async function scrobble(params: ScrobbleParams): Promise<boolean> {
         if (song.albumId) {
           const album = getAlbumById(song.albumId);
           if (album) {
-            updateAlbumPlayStats(album.id, playedTime, (album.playCount ?? 0) + 1);
+            updateAlbumPlayStats(
+              album.id,
+              playedTime,
+              (album.playCount ?? 0) + 1,
+            );
           }
         }
         notifyPlayStatsUpdated();
@@ -813,7 +831,10 @@ export async function scrobble(params: ScrobbleParams): Promise<boolean> {
   return true;
 }
 
-export async function scrobbleSong(songId: string, time?: number): Promise<void> {
+export async function scrobbleSong(
+  songId: string,
+  time?: number,
+): Promise<void> {
   await scrobble({ id: songId, submission: true, time: time ?? Date.now() });
 }
 
@@ -970,7 +991,11 @@ export async function createPlaylist(
 }
 
 export async function deletePlaylist(playlistId: string): Promise<boolean> {
-  if (!playlistId || typeof playlistId !== "string" || playlistId.trim() === "") {
+  if (
+    !playlistId ||
+    typeof playlistId !== "string" ||
+    playlistId.trim() === ""
+  ) {
     throw new Error("playlistId is required");
   }
 
@@ -1114,7 +1139,9 @@ export async function addSongToPlaylists(
     throw new Error("songId is required");
   }
   const uniqueIds = Array.from(
-    new Set(playlistIds.filter((id) => typeof id === "string" && id.trim() !== "")),
+    new Set(
+      playlistIds.filter((id) => typeof id === "string" && id.trim() !== ""),
+    ),
   );
   if (uniqueIds.length === 0) {
     return { succeeded: [], failed: [] };
@@ -1392,8 +1419,7 @@ export async function getLyricsBySongId(
   }
 
   const data = await response.json();
-  const parsed =
-    subsonicGetLyricsBySongIdResponseWrapperSchema.safeParse(data);
+  const parsed = subsonicGetLyricsBySongIdResponseWrapperSchema.safeParse(data);
   if (!parsed.success) {
     throw new Error("invalid getLyricsBySongId response format");
   }
@@ -1405,7 +1431,8 @@ export async function getLyricsBySongId(
       return [];
     }
     throw new Error(
-      res.error?.message ?? "subsonic returned non-ok status for getLyricsBySongId",
+      res.error?.message ??
+        "subsonic returned non-ok status for getLyricsBySongId",
     );
   }
 
@@ -1439,14 +1466,13 @@ export async function getAlbumList2(
   optionsArg?: RequestTimeoutOptions,
 ): Promise<AlbumID3[]> {
   const options =
-    typeof sizeArgOrOptions === "object"
-      ? sizeArgOrOptions
-      : optionsArg;
+    typeof sizeArgOrOptions === "object" ? sizeArgOrOptions : optionsArg;
   const params: GetAlbumList2Params =
     typeof typeOrParams === "string"
       ? {
           type: typeOrParams,
-          size: typeof sizeArgOrOptions === "number" ? sizeArgOrOptions : undefined,
+          size:
+            typeof sizeArgOrOptions === "number" ? sizeArgOrOptions : undefined,
           offset: offsetArg,
         }
       : typeOrParams;
@@ -1492,9 +1518,7 @@ export async function getAlbumList2(
   }
 
   try {
-    const response = signal
-      ? await fetch(url, { signal })
-      : await fetch(url);
+    const response = signal ? await fetch(url, { signal }) : await fetch(url);
     if (!response.ok) {
       throw new Error(
         `getAlbumList2 request failed with status ${response.status}`,
@@ -1553,9 +1577,7 @@ export async function getAlbum(
   }
 
   try {
-    const response = signal
-      ? await fetch(url, { signal })
-      : await fetch(url);
+    const response = signal ? await fetch(url, { signal }) : await fetch(url);
     if (!response.ok) {
       throw new Error(`getAlbum request failed with status ${response.status}`);
     }
@@ -1615,7 +1637,8 @@ export async function refreshPlayStats(): Promise<RefreshPlayStatsResult> {
             ...album,
             playCount:
               album.playCount !== undefined && album.playCount !== null
-                ? existing.playCount !== undefined && existing.playCount !== null
+                ? existing.playCount !== undefined &&
+                  existing.playCount !== null
                   ? Math.max(existing.playCount, album.playCount)
                   : album.playCount
                 : existing.playCount,
@@ -1624,7 +1647,7 @@ export async function refreshPlayStats(): Promise<RefreshPlayStatsResult> {
                 ? album.played > existing.played
                   ? album.played
                   : existing.played
-                : album.played ?? existing.played,
+                : (album.played ?? existing.played),
           });
         } else {
           albumMap.set(album.id, album);
@@ -1807,4 +1830,3 @@ export async function getArtistInfo(
     if (timer) clearTimeout(timer);
   }
 }
-

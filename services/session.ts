@@ -46,6 +46,7 @@ export async function logout(): Promise<void> {
   // 4. Delete all auth credentials & stored preferences in parallel
   const keysToDelete = [
     "subsonicVersion",
+    "navidromeVersion",
     "serverUrl",
     "username",
     "password",

@@ -5,6 +5,7 @@
 ### user release notes
 
 - fix: restore repeat mode and shuffle state when app is re opened.
+- display the Navidrome server version in settings when reported by the server.
 
 ## 2.47.0+98
 

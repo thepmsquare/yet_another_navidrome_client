@@ -64,6 +64,7 @@ describe("session service: logout", () => {
 
     const expectedKeys = [
       "subsonicVersion",
+      "navidromeVersion",
       "serverUrl",
       "username",
       "password",

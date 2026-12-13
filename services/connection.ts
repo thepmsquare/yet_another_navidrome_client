@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 
 import { ping } from "@/services/api";
+
 import type { ServerUrlItem } from "@/types/auth";
 
 export interface ServerConnectionState {
@@ -12,6 +13,7 @@ export interface ServerConnectionState {
 export interface PingResult {
   latencyMs: number;
   version: string;
+  serverVersion?: string;
 }
 
 export function normalizeServerUrl(rawUrl: string): string {
@@ -125,6 +127,6 @@ export async function pingServerUrl(url: string): Promise<PingResult> {
   return {
     latencyMs: Date.now() - start,
     version: res.version,
+    serverVersion: res.serverVersion,
   };
 }
-

@@ -18,7 +18,7 @@ import { ChangelogModal } from "@/components/ChangelogModal";
 import { ExpandablePlayer } from "@/components/ExpandablePlayer";
 import { LegacyOfflineDownloadsModal } from "@/components/LegacyOfflineDownloadsModal";
 import { PlayerOverlayProvider } from "@/contexts/PlayerOverlayContext";
-import { subscribeAuthState } from "@/services/api";
+import { ping, subscribeAuthState } from "@/services/api";
 import {
   buildPaperFonts,
   FONT_ASSETS,
@@ -74,10 +74,29 @@ export default function RootLayout() {
           await SecureStore.getItemAsync("subsonicVersion");
         const username = await SecureStore.getItemAsync("username");
         const password = await SecureStore.getItemAsync("password");
+        const navidromeVersion =
+          await SecureStore.getItemAsync("navidromeVersion");
 
         const loggedIn =
           !!serverUrl && !!subsonicVersion && !!username && !!password;
         setIsLoggedIn(loggedIn);
+
+        // Older installs won't have this optional metadata yet. Do one
+        // unauthenticated ping per app launch until the server reports it.
+        // Failures are intentionally non-blocking and retried next launch.
+        if (loggedIn && serverUrl && !navidromeVersion) {
+          try {
+            const serverInfo = await ping(serverUrl);
+            if (serverInfo.serverVersion) {
+              await SecureStore.setItemAsync(
+                "navidromeVersion",
+                serverInfo.serverVersion,
+              );
+            }
+          } catch (e) {
+            console.warn("failed to fetch Navidrome server version:", e);
+          }
+        }
 
         if (loggedIn && serverUrl) {
           const serverUrls = await SecureStore.getItemAsync("serverUrls");
