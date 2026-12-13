@@ -1246,7 +1246,7 @@ describe("player service", () => {
       expect(clearPlayerSession).toHaveBeenCalled();
     });
 
-    it("hydratePlayerSession should restore queue, index, position, and repeatMode", () => {
+    it("hydratePlayerSession should restore queue, index, position, and native repeatMode", async () => {
       (getPlayerSession as jest.Mock).mockReturnValueOnce({
         queue: [sampleSong1, sampleSong2],
         currentIndex: 1,
@@ -1255,18 +1255,19 @@ describe("player service", () => {
         updatedAt: "2026-09-19T00:00:00.000Z",
       });
 
-      hydratePlayerSession();
+      await hydratePlayerSession();
 
       expect(getCurrentQueue()).toEqual([sampleSong1, sampleSong2]);
       expect(getCurrentIndex()).toBe(1);
       expect(getCurrentTrack()?.id).toBe("song-2");
       expect(getCurrentRepeatMode()).toBe("all");
+      expect(audioPlayback.setRepeatMode).toHaveBeenCalledWith("all");
       const state = getPlayerState();
       expect(state.position).toBe(50);
       expect(state.isPlaying).toBe(false);
     });
 
-    it("hydratePlayerSession should restore shuffle and originalQueue", () => {
+    it("hydratePlayerSession should restore shuffle and originalQueue", async () => {
       (getPlayerSession as jest.Mock).mockReturnValueOnce({
         queue: [sampleSong2, sampleSong1],
         currentIndex: 0,
@@ -1277,7 +1278,7 @@ describe("player service", () => {
         updatedAt: "2026-09-19T00:00:00.000Z",
       });
 
-      hydratePlayerSession();
+      await hydratePlayerSession();
 
       expect(getCurrentShuffle()).toBe(true);
       expect(getPlayerState().shuffle).toBe(true);
@@ -1305,7 +1306,7 @@ describe("player service", () => {
         updatedAt: "2026-09-19T00:00:00.000Z",
       });
 
-      hydratePlayerSession();
+      await hydratePlayerSession();
 
       await resumePlayback();
 
@@ -1330,7 +1331,7 @@ describe("player service", () => {
         updatedAt: "2026-09-19T00:00:00.000Z",
       });
 
-      hydratePlayerSession();
+      await hydratePlayerSession();
 
       await togglePlayback();
 
@@ -1355,7 +1356,7 @@ describe("player service", () => {
         updatedAt: "2026-09-19T00:00:00.000Z",
       });
 
-      hydratePlayerSession();
+      await hydratePlayerSession();
       (savePlayerSession as jest.Mock).mockClear();
 
       await seekToPosition(75);

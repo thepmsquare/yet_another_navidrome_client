@@ -7,10 +7,10 @@ import {
   addPlaybackErrorListener,
   addPlaybackStateListener,
   addPlaybackStoppedListener,
+  addPlaylistItem,
   addPreviousTrackListener,
   addRepeatModeListener,
   addTrackEndedListener,
-  addPlaylistItem,
   clearCompletedTracks,
   clearPendingAutoCacheTracks,
   clearPlaylist,
@@ -21,18 +21,17 @@ import {
   loadTrack,
   movePlaylistItem,
   playTestSound as nativePlayTestSound,
+  setPlaybackSpeed as nativeSetPlaybackSpeed,
   stopTestSound as nativeStopTestSound,
   pause,
   play,
   PlaybackStatus,
   PlaylistItem,
-  PlaylistState,
   removePlaylistItem,
   seekTo,
   seekToTrack,
   setAutoCacheEnabled,
   setDownloadWifiOnly,
-  setPlaybackSpeed as nativeSetPlaybackSpeed,
   setPlaylist,
   setRepeatMode,
   setShuffleModeEnabled,
@@ -73,18 +72,18 @@ import {
   syncPendingScrobbles,
 } from "@/services/scrobbleQueue";
 import {
+  handlePlaybackStopped,
+  handleTrackEnded,
+  registerPauseExecutor,
+  syncSleepTimer,
+} from "@/services/sleepTimer";
+import {
   autoCacheSong,
   getCachedCoverArtUri,
   getCachedSongPlaybackUri,
   reconcileNativeAutoCache,
   subscribeSongCache,
 } from "@/services/songCache";
-import {
-  handlePlaybackStopped,
-  handleTrackEnded,
-  registerPauseExecutor,
-  syncSleepTimer,
-} from "@/services/sleepTimer";
 import { Child } from "@/types";
 import { handleNetworkOrOfflineError } from "@/utils/network";
 
@@ -263,6 +262,11 @@ export async function hydratePlayerSession(): Promise<void> {
           : 0;
       currentRepeatMode = session.repeatMode ?? "off";
       currentShuffle = Boolean(session.shuffle);
+      // The native player can be recreated independently of the JS process
+      // (for example after Android reclaims the app while it is backgrounded).
+      // Restore the persisted mode there too, before reading native playlist
+      // state, otherwise its default "off" can overwrite the saved mode below.
+      await safeNativeCall(setRepeatMode(currentRepeatMode));
       const song = currentQueue[currentIndex];
       if (song) {
         updateCurrentTrackFromSong(song);
@@ -478,11 +482,14 @@ function checkAndScrobble(
   // Only enforce activePlaybackTrackId check when evaluating continuous in-flight playback.
   // For forceEndOfTrack (e.g. track transition or completed background track), the track
   // may have just finished, so activePlaybackTrackId may already point to the new song.
-  if (!forceEndOfTrack && activePlaybackTrackId !== trackId) return Promise.resolve();
+  if (!forceEndOfTrack && activePlaybackTrackId !== trackId)
+    return Promise.resolve();
 
   const position = lastPlaybackStatus.position;
   const duration =
-    (trackToScrobble.id === currentTrack?.id ? lastPlaybackStatus.duration : 0) ||
+    (trackToScrobble.id === currentTrack?.id
+      ? lastPlaybackStatus.duration
+      : 0) ||
     trackToScrobble.duration ||
     0;
 
@@ -516,7 +523,10 @@ function checkAndScrobble(
         recordRecentScrobble(trackId, ts);
         notifyStateChanged();
       } catch (err) {
-        console.error("failed to scrobble song, queueing for offline sync:", err);
+        console.error(
+          "failed to scrobble song, queueing for offline sync:",
+          err,
+        );
         try {
           addPendingScrobble(trackId, ts);
           notifyScrobbleQueueChanged();
@@ -614,7 +624,9 @@ function ensureListenersInitialized(): void {
     }
 
     const preservedPosition =
-      !status.isPlaying && status.position === 0 && lastPlaybackStatus.position > 0
+      !status.isPlaying &&
+      status.position === 0 &&
+      lastPlaybackStatus.position > 0
         ? lastPlaybackStatus.position
         : status.position;
 
@@ -711,7 +723,8 @@ function ensureListenersInitialized(): void {
                   (s) => s.id === previousTrackId,
                 );
                 if (prevIndex !== -1 && prevIndex !== currentIndex) {
-                  const prevCachedUri = getCachedSongPlaybackUri(previousTrackId);
+                  const prevCachedUri =
+                    getCachedSongPlaybackUri(previousTrackId);
                   if (prevCachedUri) {
                     safeNativeCall(
                       updatePlaylistItemUri(prevIndex, prevCachedUri),
@@ -1035,7 +1048,7 @@ export async function playPlaylist(
           coverArtId: song.coverArt || song.albumId || song.id,
           suffix: song.suffix ?? "mp3",
         };
-      })
+      }),
     );
 
     const activeCachedUri = getCachedSongPlaybackUri(initialSong.id);
@@ -1048,6 +1061,8 @@ export async function playPlaylist(
     }
 
     await setPlaylist(items, finalStartIndex, 0);
+    await safeNativeCall(setRepeatMode(currentRepeatMode));
+    await safeNativeCall(setShuffleModeEnabled(currentShuffle));
 
     activePlaybackTrackId = initialSong.id;
     scrobbledSuccessfullyTrackId = null;
@@ -1165,7 +1180,10 @@ export function removeFromQueue(index: number): boolean {
       if (nextSong) {
         updateCurrentTrackFromSong(nextSong);
         const cachedUri = getCachedSongPlaybackUri(nextSong.id);
-        currentPlaybackSource = { songId: nextSong.id, isFromCache: !!cachedUri };
+        currentPlaybackSource = {
+          songId: nextSong.id,
+          isFromCache: !!cachedUri,
+        };
         resetTrackScrobbleState(nextSong.id, 0);
       }
     }
@@ -1224,10 +1242,7 @@ export function clearQueue(clearAll: boolean = false): void {
   }
 }
 
-export function moveQueueItem(
-  fromIndex: number,
-  toIndex: number,
-): boolean {
+export function moveQueueItem(fromIndex: number, toIndex: number): boolean {
   ensureSessionHydrated();
   if (
     fromIndex < 0 ||
@@ -1334,7 +1349,9 @@ export async function toggleShuffle(): Promise<boolean> {
       const currentSongId = currentTrack?.id;
       currentQueue = [...originalQueue];
       if (currentSongId) {
-        const foundIndex = currentQueue.findIndex((s) => s.id === currentSongId);
+        const foundIndex = currentQueue.findIndex(
+          (s) => s.id === currentSongId,
+        );
         currentIndex = foundIndex >= 0 ? foundIndex : 0;
       }
     }
@@ -1611,7 +1628,9 @@ export async function toggleStarCurrentTrack(): Promise<boolean> {
   } catch (error) {
     updateTrackStarredState(
       songId,
-      isCurrentlyStarred ? currentTrack.starred ?? new Date().toISOString() : null,
+      isCurrentlyStarred
+        ? (currentTrack.starred ?? new Date().toISOString())
+        : null,
     );
     console.error("failed to toggle star for track:", error);
     throw error;
@@ -1653,7 +1672,10 @@ export async function setRatingCurrentTrack(rating: number): Promise<number> {
     }
     return newRating;
   } catch (error) {
-    updateTrackRatingState(songId, previousRating === 0 ? null : previousRating);
+    updateTrackRatingState(
+      songId,
+      previousRating === 0 ? null : previousRating,
+    );
     console.error("failed to set rating for track:", error);
     throw error;
   }
@@ -1682,4 +1704,3 @@ export {
   addRepeatModeListener,
 };
 export type { PlaybackStatus };
-

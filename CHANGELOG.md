@@ -1,5 +1,11 @@
 # changelog
 
+## unreleased
+
+### user release notes
+
+- fix: restore repeat mode and shuffle state when app is re opened.
+
 ## 2.47.0+98
 
 ### user release notes
