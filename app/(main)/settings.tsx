@@ -527,7 +527,7 @@ export default function SettingsScreen() {
     );
   }
 
-  async function handleExport() {
+  async function performExport() {
     setExporting(true);
     try {
       const result = await exportBackupToFile();
@@ -547,6 +547,24 @@ export default function SettingsScreen() {
     } finally {
       setExporting(false);
     }
+  }
+
+  function handleExport() {
+    Alert.alert(
+      "export profile",
+      "this backup file stores your server urls, usernames, and passwords in plaintext. keep it somewhere safe and only share it with devices you trust.",
+      [
+        {
+          text: "cancel",
+          style: "cancel",
+        },
+        {
+          text: "export",
+          onPress: performExport,
+        },
+      ],
+      { cancelable: true },
+    );
   }
 
   return (
@@ -858,6 +876,7 @@ export default function SettingsScreen() {
           >
             export your server connection details and preferences as a backup
             file. you can import this on another device from the connect screen.
+            exported files store server passwords in plaintext.
           </Text>
           <Button
             mode="outlined"

@@ -504,4 +504,51 @@ describe("SettingsScreen", () => {
     expect(triggerHapticSelection).toHaveBeenCalled();
     expect(db.setFontFamilySetting).toHaveBeenCalledWith("poppins");
   });
+
+  it("shows plaintext credentials disclosure before exporting profile", async () => {
+    const { Alert } = require("react-native");
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const { exportBackupToFile } = require("@/services/backup");
+    (exportBackupToFile as jest.Mock).mockClear();
+
+    let tree: any;
+    await renderer.act(async () => {
+      tree = renderer.create(<SettingsScreen />);
+    });
+
+    const buttons = tree.root.findAllByType(Button);
+    const exportBtn = buttons.find(
+      (b: any) => b.props.children === "export profile",
+    );
+    expect(exportBtn).toBeDefined();
+
+    await renderer.act(async () => {
+      exportBtn.props.onPress();
+    });
+
+    expect(exportBackupToFile).not.toHaveBeenCalled();
+    expect(alertSpy).toHaveBeenCalledWith(
+      "export profile",
+      expect.stringContaining("plaintext"),
+      expect.arrayContaining([
+        expect.objectContaining({ text: "cancel", style: "cancel" }),
+        expect.objectContaining({ text: "export" }),
+      ]),
+      { cancelable: true },
+    );
+
+    const buttonsArg = alertSpy.mock.calls[0][2] as Array<{
+      text: string;
+      onPress?: () => void;
+    }>;
+    const confirmAction = buttonsArg.find((b) => b.text === "export");
+    expect(confirmAction?.onPress).toBeDefined();
+
+    await renderer.act(async () => {
+      await confirmAction!.onPress!();
+    });
+
+    expect(exportBackupToFile).toHaveBeenCalledTimes(1);
+    alertSpy.mockRestore();
+  });
 });

@@ -103,7 +103,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
 
 ## security
 
-- [ ] **backup export credentials disclosure** (`sec-1`)
+- [x] **backup export credentials disclosure** (`sec-1`)
   - **context:** [`services/backup.ts`](./services/backup.ts) writes server passwords in plaintext to exported json.
   - **task:** add a warning/disclosure during export. passphrase encryption is tracked as `sec-2`.
 

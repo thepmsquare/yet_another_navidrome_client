@@ -1,5 +1,15 @@
 # changelog
 
+## unreleased
+
+### user release notes
+
+- warn before exporting a profile backup that server passwords are saved in plaintext.
+
+### internal notes
+
+- gate `exportBackupToFile` in `app/(main)/settings.tsx` behind a confirmation alert, add a plaintext notice in the data section, and add unit tests in `__tests__/screens/settings.test.tsx`.
+
 ## 2.47.1+99
 
 ### user release notes
