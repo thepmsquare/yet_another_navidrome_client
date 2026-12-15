@@ -23,6 +23,7 @@ jest.mock("@/services/api", () => ({
 
 jest.mock("@/services/songCache", () => ({
   resumePendingDownloadsAfterRestart: jest.fn(),
+  sweepStaleTempFiles: jest.fn(),
 }));
 
 let capturedChangelogProps: any = null;

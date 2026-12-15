@@ -9,6 +9,7 @@
 ### internal notes
 
 - gate `exportBackupToFile` in `app/(main)/settings.tsx` behind a confirmation alert, add a plaintext notice in the data section, and add unit tests in `__tests__/screens/settings.test.tsx`.
+- add `sweepStaleTempFiles` in `services/songCache.ts` and invoke it at startup in `app/_layout.tsx` to clean up `.tmp` files older than 1 hour in `manual-cache`, `auto-cache`, and `cover-cache` when not belonging to an active download.
 
 ## 2.47.1+99
 

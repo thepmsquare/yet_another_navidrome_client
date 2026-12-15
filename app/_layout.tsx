@@ -31,7 +31,10 @@ import {
 } from "@/services/legacyCache";
 import { runLegacyMigration } from "@/services/migration";
 import { SnackbarPayload, subscribeSnackbar } from "@/services/snackbar";
-import { resumePendingDownloadsAfterRestart } from "@/services/songCache";
+import {
+  resumePendingDownloadsAfterRestart,
+  sweepStaleTempFiles,
+} from "@/services/songCache";
 import { layoutStyles } from "@/stylesheets";
 import { APP_VERSION_CODE } from "@/utils/constants";
 import { useMaterial3Theme } from "@pchmn/expo-material3-theme";
@@ -159,6 +162,12 @@ export default function RootLayout() {
     }
 
     initialize();
+
+    try {
+      sweepStaleTempFiles();
+    } catch (e) {
+      console.error("failed to sweep stale temp files:", e);
+    }
 
     try {
       resumePendingDownloadsAfterRestart();

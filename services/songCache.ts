@@ -948,3 +948,84 @@ export async function clearAllCachedSongs(): Promise<void> {
   // Delete cover art cache folder and its contents
   clearAllCachedCoverArt();
 }
+
+export const STALE_TMP_MAX_AGE_MS = 60 * 60 * 1000;
+
+const TEMP_SWEEP_DIRS = ["manual-cache", "auto-cache", "cover-cache"] as const;
+
+function isActiveDownloadTempFile(
+  fileName: string,
+  activeSongIds: Set<string>,
+): boolean {
+  for (const songId of activeSongIds) {
+    if (fileName.startsWith(`${songId}.`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Deletes stale `.tmp` files in `manual-cache`, `auto-cache`, and `cover-cache`
+ * that are older than `maxAgeMs` and do not belong to an active download.
+ */
+export function sweepStaleTempFiles(
+  maxAgeMs: number = STALE_TMP_MAX_AGE_MS,
+  now: number = Date.now(),
+): number {
+  const activeSongIds = new Set<string>([
+    ...activeControllers.keys(),
+    ...activeAutoControllers.keys(),
+  ]);
+  let deletedCount = 0;
+
+  for (const dirName of TEMP_SWEEP_DIRS) {
+    try {
+      const dir = new Directory(Paths.document, dirName);
+      if (!dir.exists) {
+        continue;
+      }
+
+      const entries = dir.list();
+      for (const entry of entries) {
+        if (
+          entry instanceof Directory ||
+          typeof (entry as any).list === "function"
+        ) {
+          continue;
+        }
+
+        const file = entry as File;
+        const fileName = file.name ?? file.uri?.split("/").pop() ?? "";
+        if (!fileName.endsWith(".tmp")) {
+          continue;
+        }
+
+        if (
+          dirName !== "cover-cache" &&
+          isActiveDownloadTempFile(fileName, activeSongIds)
+        ) {
+          continue;
+        }
+
+        const lastModified = file.lastModified;
+        if (typeof lastModified !== "number") {
+          continue;
+        }
+
+        if (now - lastModified > maxAgeMs) {
+          try {
+            file.delete();
+            deletedCount++;
+          } catch (e) {
+            console.error(`failed to delete stale temp file ${fileName}:`, e);
+          }
+        }
+      }
+    } catch (e) {
+      console.error(`failed to sweep stale temp files in ${dirName}:`, e);
+    }
+  }
+
+  return deletedCount;
+}

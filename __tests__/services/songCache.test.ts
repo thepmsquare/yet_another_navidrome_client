@@ -34,9 +34,11 @@ import {
   notifySongCacheUpdated,
   resumePendingDownloadsAfterRestart,
   refreshCachedCoverArtForAllSongs,
+  STALE_TMP_MAX_AGE_MS,
   subscribeCacheQueue,
   subscribeSongCache,
   subscribeSongCacheProgress,
+  sweepStaleTempFiles,
   tryStartNextDownload,
   updateDownloadWifiOnlySetting,
   reconcileNativeAutoCache,
@@ -109,6 +111,7 @@ jest.mock("@/services/db", () => ({
 
 const mockFileDelete = jest.fn();
 const mockDirectoryDelete = jest.fn();
+const mockDirectoryList = jest.fn(() => []);
 const mockDirectoryExists = { current: false };
 
 jest.mock("expo-file-system", () => {
@@ -124,6 +127,7 @@ jest.mock("expo-file-system", () => {
     }
     create = mockCreate;
     delete = mockDirectoryDelete;
+    list = mockDirectoryList;
     uri: string;
     constructor(_parent?: any, name?: string) {
       this.uri = name
@@ -1427,6 +1431,110 @@ describe("songCache service", () => {
       expect(saveCoverArt).toHaveBeenCalledTimes(2);
       expect(saveCoverArt).toHaveBeenCalledWith("al-1", "https://example.com/al-1.jpg", undefined, true);
       expect(saveCoverArt).toHaveBeenCalledWith("al-2", "https://example.com/al-2.jpg", undefined, true);
+    });
+  });
+
+  describe("sweepStaleTempFiles", () => {
+    const now = 1_700_000_000_000;
+    const staleMtime = now - STALE_TMP_MAX_AGE_MS - 10_000;
+    const freshMtime = now - 60_000;
+
+    function makeMockFile(
+      name: string,
+      lastModified: number | null,
+      deleteImpl?: () => void,
+    ) {
+      return {
+        name,
+        uri: `file:///data/user/0/com.thepmsquare.navidrome_client/files/${name}`,
+        lastModified,
+        delete: jest.fn(deleteImpl),
+      };
+    }
+
+    beforeEach(() => {
+      mockDirectoryExists.current = true;
+      mockDirectoryList.mockReset();
+    });
+
+    it("deletes stale .tmp files in manual-cache, auto-cache, and cover-cache while keeping fresh, unknown-mtime, and non-tmp files", () => {
+      const staleManual = makeMockFile("s1.mp3.tmp", staleMtime);
+      const freshManual = makeMockFile("s2.mp3.tmp", freshMtime);
+      const regularManual = makeMockFile("s3.mp3", staleMtime);
+      const staleAuto = makeMockFile("s4.flac.tmp", staleMtime);
+      const nullMtimeAuto = makeMockFile("s5.mp3.tmp", null);
+      const staleCover = makeMockFile("al-1.jpg.js-123.tmp", staleMtime);
+      const subDir = { list: jest.fn(), name: "nested" };
+
+      mockDirectoryList
+        .mockReturnValueOnce([staleManual, freshManual, regularManual, subDir])
+        .mockReturnValueOnce([staleAuto, nullMtimeAuto])
+        .mockReturnValueOnce([staleCover]);
+
+      const deleted = sweepStaleTempFiles(STALE_TMP_MAX_AGE_MS, now);
+
+      expect(deleted).toBe(3);
+      expect(staleManual.delete).toHaveBeenCalledTimes(1);
+      expect(freshManual.delete).not.toHaveBeenCalled();
+      expect(regularManual.delete).not.toHaveBeenCalled();
+      expect(staleAuto.delete).toHaveBeenCalledTimes(1);
+      expect(nullMtimeAuto.delete).not.toHaveBeenCalled();
+      expect(staleCover.delete).toHaveBeenCalledTimes(1);
+    });
+
+    it("skips stale .tmp files belonging to an active download", async () => {
+      (getSongById as jest.Mock).mockReturnValue({
+        id: "active-song",
+        suffix: "mp3",
+      });
+
+      let resolveUrl!: (url: string) => void;
+      (getSongStreamUrl as jest.Mock).mockImplementation(
+        () =>
+          new Promise<string>((resolve) => {
+            resolveUrl = resolve;
+          }),
+      );
+
+      const downloadPromise = cacheSongManually("active-song");
+
+      const activeTmp = makeMockFile("active-song.mp3.tmp", staleMtime);
+      const otherTmp = makeMockFile("other-song.mp3.tmp", staleMtime);
+      mockDirectoryList
+        .mockReturnValueOnce([activeTmp, otherTmp])
+        .mockReturnValueOnce([])
+        .mockReturnValueOnce([]);
+
+      const deleted = sweepStaleTempFiles(STALE_TMP_MAX_AGE_MS, now);
+
+      expect(deleted).toBe(1);
+      expect(activeTmp.delete).not.toHaveBeenCalled();
+      expect(otherTmp.delete).toHaveBeenCalledTimes(1);
+
+      cancelSongCaching("active-song");
+      resolveUrl("https://example.com/stream/active-song");
+      await downloadPromise.catch(() => {});
+    });
+
+    it("skips missing directories and handles delete errors gracefully", () => {
+      mockDirectoryExists.current = false;
+      expect(sweepStaleTempFiles(STALE_TMP_MAX_AGE_MS, now)).toBe(0);
+      expect(mockDirectoryList).not.toHaveBeenCalled();
+
+      mockDirectoryExists.current = true;
+      const failingFile = makeMockFile("broken.tmp", staleMtime, () => {
+        throw new Error("permission denied");
+      });
+      const goodFile = makeMockFile("ok.tmp", staleMtime);
+
+      mockDirectoryList
+        .mockReturnValueOnce([failingFile, goodFile])
+        .mockReturnValueOnce([])
+        .mockReturnValueOnce([]);
+
+      const deleted = sweepStaleTempFiles(STALE_TMP_MAX_AGE_MS, now);
+      expect(deleted).toBe(1);
+      expect(goodFile.delete).toHaveBeenCalledTimes(1);
     });
   });
 });

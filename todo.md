@@ -61,7 +61,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
   - **context:** the storage breakdown section in [`app/(main)/settings.tsx`](<./app/(main)/settings.tsx>) is currently display-only.
   - **task:** add user-triggered actions to clear cached songs, clear artwork, clear temporary files, and remove all downloads.
 
-- [ ] **startup sweep of stale `.tmp` files**
+- [x] **startup sweep of stale `.tmp` files**
   - **task:** sweep stale `.tmp` files in `manual-cache`, `auto-cache`, and `cover-cache` at startup only when older than a safe age threshold and not belonging to an active download.
 
 - [x] **align js and native cover-art filename encoding & `.tmp` handling**
