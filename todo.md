@@ -68,9 +68,9 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
   - **context:** [`services/coverArtCache.ts`](./services/coverArtCache.ts) and [`AudioPlaybackService.kt`](./modules/audio-playback/android/src/main/java/expo/modules/audioplayback/AudioPlaybackService.kt) both write to `filesDir/cover-cache`.
   - **task:** verified that js and kotlin filename encoding match and android `renameTo` replaces an existing file atomically; no action needed.
 
-- [ ] **image cache disk size cap**
-  - **context:** `expo-image` and `Glide` share `cacheDir/image_manager_disk_cache` using Glide's default disk cache configuration.
-  - **task:** audit the default glide disk cache limit and evaluate setting an explicit cap.
+- [x] **image cache disk size cap**
+  - **context:** `expo-image` (`ExpoImageAppGlideModule`) and `Glide` share `cacheDir/image_manager_disk_cache` using Glide's default `InternalCacheDiskCacheFactory` cap of 250 MiB.
+  - **task:** audited default cap (250 MiB, bounded and OS-evictable); overriding it requires patching `expo-image`'s `AppGlideModule`, so keeping the 250 MiB default.
 
 - [ ] **incremental / delta library sync** (`off-8`)
   - **context:** [`client_app_sync()`](./services/api.ts) pulls the entire library each sync.
