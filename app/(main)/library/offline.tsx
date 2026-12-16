@@ -11,6 +11,7 @@ import {
   Text,
 } from "react-native-paper";
 
+import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { SongRow } from "@/components/SongRow";
 import { getCoverArtBaseUrl } from "@/services/api";
 import {
@@ -147,6 +148,12 @@ export default function AvailableOfflineScreen() {
         />
         <Appbar.Content title="available offline" />
       </Appbar.Header>
+
+      <DetailActionsRow
+        songs={processedSongs}
+        showCacheButton={false}
+        style={songsStyles.listActionsRow}
+      />
 
       <Searchbar
         placeholder="search tracks"

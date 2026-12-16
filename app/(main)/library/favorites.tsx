@@ -14,6 +14,7 @@ import {
 
 import { AlbumRow } from "@/components/AlbumRow";
 import { ArtistRow } from "@/components/ArtistRow";
+import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { SongRow } from "@/components/SongRow";
 import { client_app_sync, getCoverArtBaseUrl } from "@/services/api";
 import {
@@ -337,6 +338,14 @@ export default function FavoritesScreen() {
         />
         <Appbar.Content title="favorites" />
       </Appbar.Header>
+
+      {activeTab === "tracks" && (
+        <DetailActionsRow
+          songs={processedSongs}
+          showCacheButton={false}
+          style={songsStyles.listActionsRow}
+        />
+      )}
 
       <Searchbar
         placeholder={`search ${activeTab}`}

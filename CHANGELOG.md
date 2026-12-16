@@ -5,11 +5,13 @@
 ### user release notes
 
 - warn before exporting a profile backup that server passwords are saved in plaintext.
+- add play and shuffle buttons above the search bar on the available offline, tracks, and favorites screens.
 
 ### internal notes
 
 - gate `exportBackupToFile` in `app/(main)/settings.tsx` behind a confirmation alert, add a plaintext notice in the data section, and add unit tests in `__tests__/screens/settings.test.tsx`.
 - add `sweepStaleTempFiles` in `services/songCache.ts` and invoke it at startup in `app/_layout.tsx` to clean up `.tmp` files older than 1 hour in `manual-cache`, `auto-cache`, and `cover-cache` when not belonging to an active download.
+- add `showCacheButton` option to `DetailActionsRow` and render it above the search bar in `app/(main)/library/offline.tsx`, `app/(main)/library/songs.tsx`, and `app/(main)/library/favorites.tsx` (tracks tab), with tests in `__tests__/screens/offline.test.tsx`.
 
 ## 2.47.1+99
 

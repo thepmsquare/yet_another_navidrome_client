@@ -310,4 +310,66 @@ describe("AvailableOfflineScreen", () => {
       component.unmount();
     });
   });
+
+  it("disables play and shuffle buttons when there are no offline tracks", () => {
+    (getCachedSongs as jest.Mock).mockReturnValue([]);
+
+    let component: any;
+    renderer.act(() => {
+      component = renderer.create(<AvailableOfflineScreen />);
+    });
+
+    const { Button } = require("react-native-paper");
+    const buttons = component.root.findAllByType(Button);
+    const playAll = buttons.find((b: any) => b.props.accessibilityLabel === "play all");
+    const shuffleAll = buttons.find((b: any) => b.props.accessibilityLabel === "shuffle play");
+
+    expect(playAll).toBeDefined();
+    expect(shuffleAll).toBeDefined();
+    expect(playAll.props.disabled).toBe(true);
+    expect(shuffleAll.props.disabled).toBe(true);
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
+
+  it("plays all or shuffles all offline tracks from action buttons", () => {
+    (getCachedSongs as jest.Mock).mockReturnValue(mockSongs);
+    (playPlaylist as jest.Mock).mockClear();
+
+    let component: any;
+    renderer.act(() => {
+      component = renderer.create(<AvailableOfflineScreen />);
+    });
+
+    const { Button } = require("react-native-paper");
+    const buttons = component.root.findAllByType(Button);
+    const playAll = buttons.find((b: any) => b.props.accessibilityLabel === "play all");
+    const shuffleAll = buttons.find((b: any) => b.props.accessibilityLabel === "shuffle play");
+
+    renderer.act(() => {
+      playAll.props.onPress();
+    });
+
+    expect(playPlaylist).toHaveBeenCalledWith(mockSongs, 0);
+
+    (playPlaylist as jest.Mock).mockClear();
+
+    renderer.act(() => {
+      shuffleAll.props.onPress();
+    });
+
+    expect(playPlaylist).toHaveBeenCalledTimes(1);
+    const [shuffledQueue, startIdx] = (playPlaylist as jest.Mock).mock.calls[0];
+    expect(startIdx).toBe(0);
+    expect(shuffledQueue).toHaveLength(mockSongs.length);
+    expect(shuffledQueue.map((s: Child) => s.id).sort()).toEqual(
+      mockSongs.map((s) => s.id).sort(),
+    );
+
+    renderer.act(() => {
+      component.unmount();
+    });
+  });
 });

@@ -111,7 +111,7 @@ jest.mock("@/services/db", () => ({
 
 const mockFileDelete = jest.fn();
 const mockDirectoryDelete = jest.fn();
-const mockDirectoryList = jest.fn(() => []);
+const mockDirectoryList = jest.fn((): any[] => []);
 const mockDirectoryExists = { current: false };
 
 jest.mock("expo-file-system", () => {

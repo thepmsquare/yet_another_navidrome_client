@@ -11,6 +11,7 @@ import {
   Text,
 } from "react-native-paper";
 
+import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { SongRow } from "@/components/SongRow";
 import { client_app_sync, getCoverArtBaseUrl } from "@/services/api";
 import { getAllSongCacheEntries, getAllSongs, searchSongs } from "@/services/db";
@@ -135,6 +136,12 @@ export default function SongsScreen() {
         />
         <Appbar.Content title="tracks" />
       </Appbar.Header>
+
+      <DetailActionsRow
+        songs={processedSongs}
+        showCacheButton={false}
+        style={songsStyles.listActionsRow}
+      />
 
       <Searchbar
         placeholder="search tracks"

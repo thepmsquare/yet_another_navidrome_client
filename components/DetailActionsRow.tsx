@@ -8,8 +8,9 @@ import { spacing } from "@/utils/spacing";
 
 export interface DetailActionsRowProps {
   songs: Child[];
-  sourceKey: string;
-  cacheEntries: Map<string, SongCacheRow>;
+  sourceKey?: string;
+  cacheEntries?: Map<string, SongCacheRow>;
+  showCacheButton?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -17,6 +18,7 @@ export function DetailActionsRow({
   songs,
   sourceKey,
   cacheEntries,
+  showCacheButton = true,
   style,
 }: DetailActionsRowProps) {
   const hasSongs = songs.length > 0;
@@ -64,12 +66,14 @@ export function DetailActionsRow({
         shuffle
       </Button>
 
-      <BulkSongCacheButton
-        compact
-        sourceKey={sourceKey}
-        songIds={songs.map((s) => s.id)}
-        cacheEntries={cacheEntries}
-      />
+      {showCacheButton && sourceKey && cacheEntries ? (
+        <BulkSongCacheButton
+          compact
+          sourceKey={sourceKey}
+          songIds={songs.map((s) => s.id)}
+          cacheEntries={cacheEntries}
+        />
+      ) : null}
     </View>
   );
 }

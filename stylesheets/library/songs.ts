@@ -6,6 +6,11 @@ export const songsStyles = StyleSheet.create({
   page: {
     flex: 1,
   },
+  listActionsRow: {
+    paddingHorizontal: spacing.md,
+    marginTop: 0,
+    marginBottom: spacing.sm,
+  },
   searchbar: {
     marginHorizontal: spacing.md,
     marginBottom: spacing.sm,
