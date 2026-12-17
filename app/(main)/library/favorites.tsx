@@ -339,14 +339,6 @@ export default function FavoritesScreen() {
         <Appbar.Content title="favorites" />
       </Appbar.Header>
 
-      {activeTab === "tracks" && (
-        <DetailActionsRow
-          songs={processedSongs}
-          showCacheButton={false}
-          style={songsStyles.listActionsRow}
-        />
-      )}
-
       <Searchbar
         placeholder={`search ${activeTab}`}
         onChangeText={setSearchQuery}
@@ -411,11 +403,17 @@ export default function FavoritesScreen() {
       </View>
 
       {activeTab === "tracks" && (
-        <FlatList
-          data={processedSongs}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={songsStyles.listContent}
-          refreshControl={
+        <>
+          <DetailActionsRow
+            songs={processedSongs}
+            showCacheButton={false}
+            style={songsStyles.listActionsRow}
+          />
+          <FlatList
+            data={processedSongs}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={songsStyles.listContent}
+            refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
@@ -440,6 +438,7 @@ export default function FavoritesScreen() {
             />
           )}
         />
+        </>
       )}
 
       {activeTab === "albums" && (

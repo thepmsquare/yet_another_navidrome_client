@@ -149,12 +149,6 @@ export default function AvailableOfflineScreen() {
         <Appbar.Content title="available offline" />
       </Appbar.Header>
 
-      <DetailActionsRow
-        songs={processedSongs}
-        showCacheButton={false}
-        style={songsStyles.listActionsRow}
-      />
-
       <Searchbar
         placeholder="search tracks"
         onChangeText={setSearchQuery}
@@ -198,6 +192,12 @@ export default function AvailableOfflineScreen() {
           }
         />
       </View>
+
+      <DetailActionsRow
+        songs={processedSongs}
+        showCacheButton={false}
+        style={songsStyles.listActionsRow}
+      />
 
       <FlatList
         data={processedSongs}
