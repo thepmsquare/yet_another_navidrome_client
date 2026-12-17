@@ -162,18 +162,18 @@ export function SongCacheButton({
     };
   }, [songId]);
 
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
+
   if (!songId) {
     return null;
   }
 
   const isManual = cacheEntry?.cacheType === SongCacheType.Manual;
   const isAuto = cacheEntry?.cacheType === SongCacheType.Auto;
-
-  const [confirmDialog, setConfirmDialog] = useState<{
-    title: string;
-    message: string;
-    onConfirm: () => void;
-  } | null>(null);
 
   const confirmCancelDownload = () => {
     setConfirmDialog({

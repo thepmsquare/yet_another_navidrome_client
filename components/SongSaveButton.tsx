@@ -108,11 +108,11 @@ export function SongSaveButton({
     };
   }, [songId]);
 
+  const [cancelDialogVisible, setCancelDialogVisible] = useState(false);
+
   if (!songId) {
     return null;
   }
-
-  const [cancelDialogVisible, setCancelDialogVisible] = useState(false);
 
   const confirmCancelExport = () => {
     setCancelDialogVisible(true);

@@ -59,6 +59,12 @@ export function BulkSongCacheButton({
     }
   });
 
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
+
   useEffect(() => {
     const unsubscribe = subscribeCacheQueue((state) => {
       setQueueState(state);
@@ -116,12 +122,6 @@ export function BulkSongCacheButton({
   } else {
     label = `make available offline (${totalCount - manualCount}/${totalCount})`;
   }
-
-  const [confirmDialog, setConfirmDialog] = useState<{
-    title: string;
-    message: string;
-    onConfirm: () => void;
-  } | null>(null);
 
   const confirmRemoveFromCache = () => {
     setConfirmDialog({
