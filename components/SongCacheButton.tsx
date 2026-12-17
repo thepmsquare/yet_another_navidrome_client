@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  Alert,
   GestureResponderEvent,
   Insets,
   Pressable,
@@ -19,6 +18,7 @@ import {
 } from "react-native-paper";
 
 import { CircularProgressRing } from "@/components/CircularProgressRing";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   clearAllRequestersForSong,
   getSongCacheEntry,
@@ -169,56 +169,42 @@ export function SongCacheButton({
   const isManual = cacheEntry?.cacheType === SongCacheType.Manual;
   const isAuto = cacheEntry?.cacheType === SongCacheType.Auto;
 
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
+
   const confirmCancelDownload = () => {
-    Alert.alert(
-      "cancel download",
-      "are you sure you want to cancel downloading this track?",
-      [
-        {
-          text: "no",
-          style: "cancel",
-        },
-        {
-          text: "yes",
-          style: "destructive",
-          onPress: () => {
-            cancelSongCaching(songId);
-            removeFromDownloadQueue(songId);
-            clearAllRequestersForSong(songId);
-            notifyCacheQueueUpdated();
-            setIsCaching(false);
-            setCachingProgress(0);
-            onCacheCancelled?.();
-          },
-        },
-      ],
-    );
+    setConfirmDialog({
+      title: "cancel download",
+      message: "are you sure you want to cancel downloading this track?",
+      onConfirm: () => {
+        cancelSongCaching(songId);
+        removeFromDownloadQueue(songId);
+        clearAllRequestersForSong(songId);
+        notifyCacheQueueUpdated();
+        setIsCaching(false);
+        setCachingProgress(0);
+        onCacheCancelled?.();
+      },
+    });
   };
 
   const confirmRemoveFromCache = () => {
-    Alert.alert(
-      "remove offline track",
-      "are you sure you want to remove this offline track?",
-      [
-        {
-          text: "no",
-          style: "cancel",
-        },
-        {
-          text: "yes",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await deleteSongFromCache(songId);
-              setCacheEntry(null);
-              onCacheRemoved?.();
-            } catch (err) {
-              console.error("failed to remove song from cache:", err);
-            }
-          },
-        },
-      ],
-    );
+    setConfirmDialog({
+      title: "remove offline track",
+      message: "are you sure you want to remove this offline track?",
+      onConfirm: async () => {
+        try {
+          await deleteSongFromCache(songId);
+          setCacheEntry(null);
+          onCacheRemoved?.();
+        } catch (err) {
+          console.error("failed to remove song from cache:", err);
+        }
+      },
+    });
   };
 
   const handlePress = async (e?: GestureResponderEvent) => {
@@ -296,7 +282,8 @@ export function SongCacheButton({
 
   const progressRingSize = Math.max(22, iconSize + 2);
 
-  if (isIconOnly) {
+  const renderTrigger = () => {
+    if (isIconOnly) {
     if (hideIfUncached && !isCaching && !cacheEntry) {
       return null;
     }
@@ -499,6 +486,27 @@ export function SongCacheButton({
     >
       {cacheText}
     </Button>
+    );
+  };
+
+  return (
+    <>
+      {renderTrigger()}
+      <ConfirmDialog
+        visible={confirmDialog !== null}
+        title={confirmDialog?.title ?? ""}
+        message={confirmDialog?.message ?? ""}
+        confirmLabel="yes"
+        cancelLabel="no"
+        destructive
+        onCancel={() => setConfirmDialog(null)}
+        onConfirm={() => {
+          const action = confirmDialog?.onConfirm;
+          setConfirmDialog(null);
+          action?.();
+        }}
+      />
+    </>
   );
 }
 

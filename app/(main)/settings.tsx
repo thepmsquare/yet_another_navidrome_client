@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import {
   Button,
   Chip,
@@ -16,6 +16,7 @@ import {
 } from "react-native-paper";
 
 import { ChangelogModal } from "@/components/ChangelogModal";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DraggableList } from "@/components/DraggableList";
 import { StorageBreakdownSection } from "@/components/StorageBreakdownSection";
 import { exportBackupToFile } from "@/services/backup";
@@ -155,6 +156,13 @@ export default function SettingsScreen() {
     getFontFamily(),
   );
   const [fontDialogVisible, setFontDialogVisible] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    destructive?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
 
   useEffect(() => {
     async function loadData() {
@@ -297,30 +305,25 @@ export default function SettingsScreen() {
   }
 
   function handleRemoveServerUrl(targetUrl: string) {
-    Alert.alert(
-      "remove server url",
-      "are you sure you want to remove this server url?",
-      [
-        { text: "cancel", style: "cancel" },
-        {
-          text: "remove",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              const updated = await removeServerUrl(targetUrl);
-              setServerUrls(updated);
-              triggerHapticSelection();
-            } catch (err: any) {
-              showSnackbar(
-                err?.message
-                  ? err.message.toLowerCase()
-                  : "failed to remove server url",
-              );
-            }
-          },
-        },
-      ],
-    );
+    setConfirmDialog({
+      title: "remove server url",
+      message: "are you sure you want to remove this server url?",
+      confirmLabel: "remove",
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          const updated = await removeServerUrl(targetUrl);
+          setServerUrls(updated);
+          triggerHapticSelection();
+        } catch (err: any) {
+          showSnackbar(
+            err?.message
+              ? err.message.toLowerCase()
+              : "failed to remove server url",
+          );
+        }
+      },
+    });
   }
 
   async function handleToggleSectionVisibility(id: string) {
@@ -363,38 +366,29 @@ export default function SettingsScreen() {
     const usage = getAutoCacheTotalSize();
 
     if (count > 0) {
-      Alert.alert(
-        "turn off automatically make available offline",
-        `turn off automatically make available offline? this will remove ${count} offline track(s) (${formatSize(usage)}) from your device.`,
-        [
-          {
-            text: "cancel",
-            style: "cancel",
-          },
-          {
-            text: "turn off",
-            style: "destructive",
-            onPress: async () => {
-              setClearingAutoCache(true);
-              try {
-                setAutoCacheEnabled(false);
-                setAutoCacheEnabledState(false);
-                await clearAllAutoCachedSongs();
-                setAutoCacheUsageBytes(0);
-              } catch (error: any) {
-                showSnackbar(
-                  error?.message
-                    ? error.message.toLowerCase()
-                    : "failed to remove offline tracks",
-                );
-              } finally {
-                setClearingAutoCache(false);
-              }
-            },
-          },
-        ],
-        { cancelable: true },
-      );
+      setConfirmDialog({
+        title: "turn off automatically make available offline",
+        message: `turn off automatically make available offline? this will remove ${count} offline track(s) (${formatSize(usage)}) from your device.`,
+        confirmLabel: "turn off",
+        destructive: true,
+        onConfirm: async () => {
+          setClearingAutoCache(true);
+          try {
+            setAutoCacheEnabled(false);
+            setAutoCacheEnabledState(false);
+            await clearAllAutoCachedSongs();
+            setAutoCacheUsageBytes(0);
+          } catch (error: any) {
+            showSnackbar(
+              error?.message
+                ? error.message.toLowerCase()
+                : "failed to remove offline tracks",
+            );
+          } finally {
+            setClearingAutoCache(false);
+          }
+        },
+      });
     } else {
       setAutoCacheEnabled(false);
       setAutoCacheEnabledState(false);
@@ -407,38 +401,33 @@ export default function SettingsScreen() {
     updateDownloadWifiOnlySetting(val);
   }
 
-  async function handleCleanLegacyCache() {
-    Alert.alert(
-      "delete legacy offline downloads",
-      `delete ${formatSize(legacyCacheBytes)} of legacy downloads? this cannot be undone.`,
-      [
-        { text: "cancel", style: "cancel" },
-        {
-          text: "delete",
-          style: "destructive",
-          onPress: async () => {
-            setClearingLegacyCache(true);
-            try {
-              const res = await deleteLegacyOfflineCache();
-              if (res.success) {
-                setLegacyCacheBytes(0);
-                showSnackbar("legacy offline downloads removed successfully");
-              } else {
-                showSnackbar("failed to delete legacy offline downloads");
-              }
-            } catch (error: any) {
-              showSnackbar(
-                error?.message
-                  ? error.message.toLowerCase()
-                  : "failed to delete legacy offline downloads",
-              );
-            } finally {
-              setClearingLegacyCache(false);
-            }
-          },
-        },
-      ],
-    );
+  function handleCleanLegacyCache() {
+    setConfirmDialog({
+      title: "delete legacy offline downloads",
+      message: `delete ${formatSize(legacyCacheBytes)} of legacy downloads? this cannot be undone.`,
+      confirmLabel: "delete",
+      destructive: true,
+      onConfirm: async () => {
+        setClearingLegacyCache(true);
+        try {
+          const res = await deleteLegacyOfflineCache();
+          if (res.success) {
+            setLegacyCacheBytes(0);
+            showSnackbar("legacy offline downloads removed successfully");
+          } else {
+            showSnackbar("failed to delete legacy offline downloads");
+          }
+        } catch (error: any) {
+          showSnackbar(
+            error?.message
+              ? error.message.toLowerCase()
+              : "failed to delete legacy offline downloads",
+          );
+        } finally {
+          setClearingLegacyCache(false);
+        }
+      },
+    });
   }
 
   function handleLimitChange(text: string) {
@@ -509,22 +498,13 @@ export default function SettingsScreen() {
   }
 
   function handleLogout() {
-    Alert.alert(
-      "log out",
-      "are you sure you want to log out?",
-      [
-        {
-          text: "cancel",
-          style: "cancel",
-        },
-        {
-          text: "log out",
-          style: "destructive",
-          onPress: performLogout,
-        },
-      ],
-      { cancelable: true },
-    );
+    setConfirmDialog({
+      title: "log out",
+      message: "are you sure you want to log out?",
+      confirmLabel: "log out",
+      destructive: true,
+      onConfirm: performLogout,
+    });
   }
 
   async function performExport() {
@@ -550,21 +530,13 @@ export default function SettingsScreen() {
   }
 
   function handleExport() {
-    Alert.alert(
-      "export profile",
-      "this backup file stores your server urls, usernames, and passwords in plaintext. keep it somewhere safe and only share it with devices you trust.",
-      [
-        {
-          text: "cancel",
-          style: "cancel",
-        },
-        {
-          text: "export",
-          onPress: performExport,
-        },
-      ],
-      { cancelable: true },
-    );
+    setConfirmDialog({
+      title: "export profile",
+      message:
+        "this backup file stores your server urls, usernames, and passwords in plaintext. keep it somewhere safe and only share it with devices you trust.",
+      confirmLabel: "export",
+      onConfirm: performExport,
+    });
   }
 
   return (
@@ -1359,6 +1331,20 @@ export default function SettingsScreen() {
         <ChangelogModal
           visible={changelogVisible}
           onDismiss={() => setChangelogVisible(false)}
+        />
+
+        <ConfirmDialog
+          visible={confirmDialog !== null}
+          title={confirmDialog?.title ?? ""}
+          message={confirmDialog?.message ?? ""}
+          confirmLabel={confirmDialog?.confirmLabel}
+          destructive={confirmDialog?.destructive}
+          onCancel={() => setConfirmDialog(null)}
+          onConfirm={() => {
+            const action = confirmDialog?.onConfirm;
+            setConfirmDialog(null);
+            action?.();
+          }}
         />
 
         <Portal>

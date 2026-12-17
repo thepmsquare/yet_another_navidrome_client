@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  Alert,
   GestureResponderEvent,
   Insets,
   Pressable,
@@ -12,6 +11,7 @@ import {
 import { Button, Chip, IconButton } from "react-native-paper";
 
 import { CircularProgressRing } from "@/components/CircularProgressRing";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   cancelSongExport,
   isSongExporting,
@@ -112,27 +112,10 @@ export function SongSaveButton({
     return null;
   }
 
+  const [cancelDialogVisible, setCancelDialogVisible] = useState(false);
+
   const confirmCancelExport = () => {
-    Alert.alert(
-      "cancel save to files",
-      "are you sure you want to cancel saving this track?",
-      [
-        {
-          text: "no",
-          style: "cancel",
-        },
-        {
-          text: "yes",
-          style: "destructive",
-          onPress: () => {
-            cancelSongExport(songId);
-            setIsExporting(false);
-            setExportProgress(0);
-            onSaveCancelled?.();
-          },
-        },
-      ],
-    );
+    setCancelDialogVisible(true);
   };
 
   const handlePress = async (e?: GestureResponderEvent) => {
@@ -187,7 +170,8 @@ export function SongSaveButton({
   const progressRingSize = Math.max(22, iconSize + 2);
   const iconColor = theme.colors.outline;
 
-  if (isIconOnly) {
+  const renderTrigger = () => {
+    if (isIconOnly) {
     if (isExporting) {
       return (
         <Pressable
@@ -301,6 +285,29 @@ export function SongSaveButton({
     >
       {saveText}
     </Button>
+    );
+  };
+
+  return (
+    <>
+      {renderTrigger()}
+      <ConfirmDialog
+        visible={cancelDialogVisible}
+        title="cancel save to files"
+        message="are you sure you want to cancel saving this track?"
+        confirmLabel="yes"
+        cancelLabel="no"
+        destructive
+        onCancel={() => setCancelDialogVisible(false)}
+        onConfirm={() => {
+          setCancelDialogVisible(false);
+          cancelSongExport(songId);
+          setIsExporting(false);
+          setExportProgress(0);
+          onSaveCancelled?.();
+        }}
+      />
+    </>
   );
 }
 

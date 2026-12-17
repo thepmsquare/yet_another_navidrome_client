@@ -2,7 +2,6 @@ import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -20,6 +19,7 @@ import {
   Text,
 } from "react-native-paper";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { getCoverArtBaseUrl } from "@/services/api";
 import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import {
@@ -204,44 +204,34 @@ export default function PendingScrobblesScreen() {
     }
   };
 
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null>(null);
+
   const handleDeleteItem = (item: PendingScrobble) => {
-    Alert.alert(
-      "delete scrobble",
-      "are you sure you want to remove this pending scrobble from the queue?",
-      [
-        {
-          text: "cancel",
-          style: "cancel",
-        },
-        {
-          text: "delete",
-          style: "destructive",
-          onPress: () => {
-            deletePendingScrobble(item.id);
-          },
-        },
-      ],
-    );
+    setConfirmDialog({
+      title: "delete scrobble",
+      message:
+        "are you sure you want to remove this pending scrobble from the queue?",
+      confirmLabel: "delete",
+      onConfirm: () => {
+        deletePendingScrobble(item.id);
+      },
+    });
   };
 
   const handleClearAll = () => {
-    Alert.alert(
-      "clear all",
-      "are you sure you want to clear all pending scrobbles?",
-      [
-        {
-          text: "cancel",
-          style: "cancel",
-        },
-        {
-          text: "clear",
-          style: "destructive",
-          onPress: () => {
-            clearAllPendingScrobbles();
-          },
-        },
-      ],
-    );
+    setConfirmDialog({
+      title: "clear all",
+      message: "are you sure you want to clear all pending scrobbles?",
+      confirmLabel: "clear",
+      onConfirm: () => {
+        clearAllPendingScrobbles();
+      },
+    });
   };
 
   return (
@@ -479,6 +469,19 @@ export default function PendingScrobblesScreen() {
               />
             </Surface>
           );
+        }}
+      />
+      <ConfirmDialog
+        visible={confirmDialog !== null}
+        title={confirmDialog?.title ?? ""}
+        message={confirmDialog?.message ?? ""}
+        confirmLabel={confirmDialog?.confirmLabel}
+        destructive
+        onCancel={() => setConfirmDialog(null)}
+        onConfirm={() => {
+          const action = confirmDialog?.onConfirm;
+          setConfirmDialog(null);
+          action?.();
         }}
       />
     </Surface>

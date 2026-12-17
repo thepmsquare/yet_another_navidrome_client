@@ -1,9 +1,13 @@
 import React from "react";
-import { Alert } from "react-native";
 import { Button, IconButton } from "react-native-paper";
 import renderer from "react-test-renderer";
 
 import { BulkSongCacheButton } from "@/components/BulkSongCacheButton";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+
+jest.mock("@/components/ConfirmDialog", () => ({
+  ConfirmDialog: () => null,
+}));
 import {
   cancelSongCaching,
   deleteSongFromCache,
@@ -51,7 +55,6 @@ describe("BulkSongCacheButton", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     queueCallback = null;
-    jest.spyOn(Alert, "alert").mockImplementation(() => {});
     (getDownloadQueueState as jest.Mock).mockReturnValue({
       pending: [],
       active: null,
@@ -209,18 +212,15 @@ describe("BulkSongCacheButton", () => {
       button.props.onPress();
     });
 
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "remove offline tracks",
+    const dialog = component.root.findByType(ConfirmDialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.title).toBe("remove offline tracks");
+    expect(dialog.props.message).toBe(
       "are you sure you want to remove these 2 offline tracks?",
-      expect.any(Array),
     );
 
-    const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-    const confirmButton = alertCalls[0][2].find(
-      (b: any) => b.text === "yes",
-    );
     await renderer.act(async () => {
-      await confirmButton.onPress();
+      await dialog.props.onConfirm();
     });
 
     expect(deleteSongFromCache).toHaveBeenCalledWith("song-1");
@@ -356,17 +356,16 @@ describe("BulkSongCacheButton", () => {
       button.props.onPress();
     });
 
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "stop downloading offline tracks",
+    const dialog = component.root.findByType(ConfirmDialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.title).toBe("stop downloading offline tracks");
+    expect(dialog.props.message).toBe(
       "already downloaded tracks will stay available offline. are you sure you want to stop?",
-      expect.any(Array),
     );
 
     // Confirm stop
-    const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-    const confirmStop = alertCalls[0][2].find((b: any) => b.text === "yes");
     renderer.act(() => {
-      confirmStop.onPress();
+      dialog.props.onConfirm();
     });
 
     // Unfinished songs (song-1, song-2, song-3) should have requesters removed
@@ -419,10 +418,9 @@ describe("BulkSongCacheButton", () => {
       button.props.onPress();
     });
 
-    const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-    const confirmStop = alertCalls[0][2].find((b: any) => b.text === "yes");
+    const dialog = component.root.findByType(ConfirmDialog);
     renderer.act(() => {
-      confirmStop.onPress();
+      dialog.props.onConfirm();
     });
 
     expect(removeQueueRequester).toHaveBeenCalledWith("song-1", "album:123");
@@ -513,8 +511,8 @@ describe("BulkSongCacheButton", () => {
       button.props.onPress();
     });
 
-    // Alert.alert (confirm stop) should NOT be called because it is not considered running for this source
-    expect(Alert.alert).not.toHaveBeenCalled();
+    // ConfirmDialog should NOT be visible because it is not considered running for this source
+    expect(component.root.findByType(ConfirmDialog).props.visible).toBe(false);
     // Instead it enqueues its songs and calls tryStartNextDownload
     expect(addQueueRequester).toHaveBeenCalledWith("song-1", "playlist:unrelated");
     expect(addQueueRequester).toHaveBeenCalledWith("song-2", "playlist:unrelated");
@@ -611,10 +609,9 @@ describe("BulkSongCacheButton", () => {
     });
 
     // Confirm stop on A
-    const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-    const confirmStop = alertCalls[0][2].find((b: any) => b.text === "yes");
+    const dialogA = componentA.root.findByType(ConfirmDialog);
     renderer.act(() => {
-      confirmStop.onPress();
+      dialogA.props.onConfirm();
     });
 
     // A's requester row is removed

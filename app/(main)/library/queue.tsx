@@ -1,10 +1,11 @@
 import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, FlatList, Platform, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { Appbar, Avatar, IconButton, List, Surface, Text } from "react-native-paper";
 
 import { CircularProgressRing } from "@/components/CircularProgressRing";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { getCoverArtBaseUrl } from "@/services/api";
 import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import { getDownloadQueueState, getSongById, getSongsByIds } from "@/services/db";
@@ -27,6 +28,7 @@ export default function DownloadQueueScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [cancelSongId, setCancelSongId] = useState<string | null>(null);
 
   const [queueState, setQueueState] = useState<DownloadQueueState>(() => {
     try {
@@ -174,23 +176,7 @@ export default function DownloadQueueScreen() {
   }, []);
 
   const handleCancelSong = (songId: string) => {
-    Alert.alert(
-      "cancel download",
-      "are you sure you want to cancel downloading this track?",
-      [
-        {
-          text: "no",
-          style: "cancel",
-        },
-        {
-          text: "yes",
-          style: "destructive",
-          onPress: () => {
-            cancelSongCaching(songId);
-          },
-        },
-      ],
-    );
+    setCancelSongId(songId);
   };
 
   const queueItems: QueueItem[] = [];
@@ -362,6 +348,22 @@ export default function DownloadQueueScreen() {
               )}
             />
           );
+        }}
+      />
+      <ConfirmDialog
+        visible={cancelSongId !== null}
+        title="cancel download"
+        message="are you sure you want to cancel downloading this track?"
+        confirmLabel="yes"
+        cancelLabel="no"
+        destructive
+        onCancel={() => setCancelSongId(null)}
+        onConfirm={() => {
+          const targetId = cancelSongId;
+          setCancelSongId(null);
+          if (targetId) {
+            cancelSongCaching(targetId);
+          }
         }}
       />
     </Surface>

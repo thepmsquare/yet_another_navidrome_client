@@ -1,7 +1,12 @@
 import React from "react";
-import { Alert } from "react-native";
 import { IconButton } from "react-native-paper";
 import renderer, { act } from "react-test-renderer";
+
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+
+jest.mock("@/components/ConfirmDialog", () => ({
+  ConfirmDialog: () => null,
+}));
 
 jest.mock("react-native-reanimated", () => {
   const { View } = require("react-native");
@@ -261,8 +266,6 @@ describe("PlaybackQueueView & QueueScreen", () => {
   });
 
   it("should prompt confirmation before clearing the remaining queue", () => {
-    const alertSpy = jest.spyOn(Alert, "alert");
-
     act(() => {
       tree = renderer.create(<PlaybackQueueView onBack={mockBack} />);
     });
@@ -273,16 +276,15 @@ describe("PlaybackQueueView & QueueScreen", () => {
       clearBtn.props.onPress();
     });
 
-    expect(alertSpy).toHaveBeenCalledWith(
-      "clear queue",
+    const dialog = root.findByType(ConfirmDialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.title).toBe("clear queue");
+    expect(dialog.props.message).toBe(
       "are you sure you want to clear upcoming tracks from the queue?",
-      expect.any(Array),
     );
 
-    const alertButtons = alertSpy.mock.calls[0][2] as any[];
-    const confirmButton = alertButtons.find((btn) => btn.text === "clear");
     act(() => {
-      confirmButton.onPress();
+      dialog.props.onConfirm();
     });
 
     expect(clearQueue).toHaveBeenCalled();

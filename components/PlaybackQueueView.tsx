@@ -1,7 +1,6 @@
 import { Image } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Alert,
   Pressable,
   ScrollView,
   View,
@@ -16,6 +15,7 @@ import {
   Text,
 } from "react-native-paper";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DraggableList } from "@/components/DraggableList";
 import { PlaybackQueueSongRow } from "@/components/PlaybackQueueSongRow";
 import { getCoverArtBaseUrl } from "@/services/api";
@@ -108,19 +108,10 @@ export function PlaybackQueueView({
     return countStr;
   }, [upcomingSongs.length, totalRemainingSeconds]);
 
+  const [clearDialogVisible, setClearDialogVisible] = useState(false);
+
   const handleClearQueue = useCallback(() => {
-    Alert.alert(
-      "clear queue",
-      "are you sure you want to clear upcoming tracks from the queue?",
-      [
-        { text: "cancel", style: "cancel" },
-        {
-          text: "clear",
-          style: "destructive",
-          onPress: () => clearQueue(),
-        },
-      ],
-    );
+    setClearDialogVisible(true);
   }, []);
 
   const handleTrackPress = useCallback(
@@ -408,6 +399,18 @@ export function PlaybackQueueView({
           />
         )}
       </ScrollView>
+      <ConfirmDialog
+        visible={clearDialogVisible}
+        title="clear queue"
+        message="are you sure you want to clear upcoming tracks from the queue?"
+        confirmLabel="clear"
+        destructive
+        onCancel={() => setClearDialogVisible(false)}
+        onConfirm={() => {
+          setClearDialogVisible(false);
+          clearQueue();
+        }}
+      />
     </Surface>
   );
 }

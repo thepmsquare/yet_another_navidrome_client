@@ -2,7 +2,12 @@ import React from "react";
 import { Button, IconButton } from "react-native-paper";
 import renderer from "react-test-renderer";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SongSaveButton } from "@/components/SongSaveButton";
+
+jest.mock("@/components/ConfirmDialog", () => ({
+  ConfirmDialog: () => null,
+}));
 import {
   cancelSongExport,
   isSongExporting,
@@ -142,9 +147,6 @@ describe("SongSaveButton", () => {
   });
 
   it("prompts confirmation to cancel save to files when tapped while exporting", () => {
-    const { Alert } = require("react-native");
-    jest.spyOn(Alert, "alert").mockImplementation(() => {});
-
     let component: any;
     renderer.act(() => {
       component = renderer.create(<SongSaveButton songId="song-1" mini />);
@@ -162,16 +164,15 @@ describe("SongSaveButton", () => {
       pressable.props.onPress();
     });
 
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "cancel save to files",
+    const dialog = component.root.findByType(ConfirmDialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.title).toBe("cancel save to files");
+    expect(dialog.props.message).toBe(
       "are you sure you want to cancel saving this track?",
-      expect.any(Array),
     );
 
-    const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-    const confirmBtn = alertCalls[0][2].find((b: any) => b.text === "yes");
     renderer.act(() => {
-      confirmBtn.onPress();
+      dialog.props.onConfirm();
     });
 
     expect(cancelSongExport).toHaveBeenCalledWith("song-1");

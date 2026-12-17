@@ -10,8 +10,10 @@
  * @param {StyleProp<ViewStyle>} [props.style] - Optional style applied to the button container.
  */
 import { useEffect, useState } from "react";
-import { Alert, StyleProp, ViewStyle } from "react-native";
+import { StyleProp, ViewStyle } from "react-native";
 import { Button, IconButton } from "react-native-paper";
+
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 import {
   cancelSongCaching,
@@ -115,66 +117,53 @@ export function BulkSongCacheButton({
     label = `make available offline (${totalCount - manualCount}/${totalCount})`;
   }
 
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
+
   const confirmRemoveFromCache = () => {
-    Alert.alert(
-      "remove offline tracks",
-      `are you sure you want to remove these ${totalCount} offline tracks?`,
-      [
-        {
-          text: "no",
-          style: "cancel",
-        },
-        {
-          text: "yes",
-          style: "destructive",
-          onPress: async () => {
-            for (const id of songIds) {
-              await deleteSongFromCache(id);
-            }
-          },
-        },
-      ],
-    );
+    setConfirmDialog({
+      title: "remove offline tracks",
+      message: `are you sure you want to remove these ${totalCount} offline tracks?`,
+      onConfirm: async () => {
+        for (const id of songIds) {
+          await deleteSongFromCache(id);
+        }
+      },
+    });
   };
 
   const confirmStopDownloading = () => {
-    Alert.alert(
-      "stop downloading offline tracks",
-      "already downloaded tracks will stay available offline. are you sure you want to stop?",
-      [
-        {
-          text: "no",
-          style: "cancel",
-        },
-        {
-          text: "yes",
-          style: "destructive",
-          onPress: () => {
-            if (myRequestedIds.length === 0) {
-              return;
-            }
-            const unfinishedSongIds = myRequestedIds.filter(
-              (id) =>
-                id === queueState.active || queueState.pending.includes(id),
-            );
-            for (const songId of unfinishedSongIds) {
-              removeQueueRequester(songId, sourceKey);
-              if (getQueueRequesterCount(songId) === 0) {
-                removeFromDownloadQueue(songId);
-              }
-            }
-            if (
-              queueState.active &&
-              myRequestedIds.includes(queueState.active) &&
-              getQueueRequesterCount(queueState.active) === 0
-            ) {
-              cancelSongCaching(queueState.active);
-            }
-            notifyCacheQueueUpdated();
-          },
-        },
-      ],
-    );
+    setConfirmDialog({
+      title: "stop downloading offline tracks",
+      message:
+        "already downloaded tracks will stay available offline. are you sure you want to stop?",
+      onConfirm: () => {
+        if (myRequestedIds.length === 0) {
+          return;
+        }
+        const unfinishedSongIds = myRequestedIds.filter(
+          (id) =>
+            id === queueState.active || queueState.pending.includes(id),
+        );
+        for (const songId of unfinishedSongIds) {
+          removeQueueRequester(songId, sourceKey);
+          if (getQueueRequesterCount(songId) === 0) {
+            removeFromDownloadQueue(songId);
+          }
+        }
+        if (
+          queueState.active &&
+          myRequestedIds.includes(queueState.active) &&
+          getQueueRequesterCount(queueState.active) === 0
+        ) {
+          cancelSongCaching(queueState.active);
+        }
+        notifyCacheQueueUpdated();
+      },
+    });
   };
 
   const handleStart = () => {
@@ -213,21 +202,17 @@ export function BulkSongCacheButton({
   const textColor =
     isRunning || fullyManual ? theme.colors.primary : undefined;
 
-  if (compact) {
-    return (
-      <IconButton
-        mode="contained-tonal"
-        icon={icon}
-        iconColor={textColor}
-        size={24}
-        onPress={handlePress}
-        style={[{ margin: 0 }, style]}
-        accessibilityLabel={label}
-      />
-    );
-  }
-
-  return (
+  const trigger = compact ? (
+    <IconButton
+      mode="contained-tonal"
+      icon={icon}
+      iconColor={textColor}
+      size={24}
+      onPress={handlePress}
+      style={[{ margin: 0 }, style]}
+      accessibilityLabel={label}
+    />
+  ) : (
     <Button
       mode="contained-tonal"
       icon={icon}
@@ -239,6 +224,26 @@ export function BulkSongCacheButton({
     >
       {label}
     </Button>
+  );
+
+  return (
+    <>
+      {trigger}
+      <ConfirmDialog
+        visible={confirmDialog !== null}
+        title={confirmDialog?.title ?? ""}
+        message={confirmDialog?.message ?? ""}
+        confirmLabel="yes"
+        cancelLabel="no"
+        destructive
+        onCancel={() => setConfirmDialog(null)}
+        onConfirm={() => {
+          const action = confirmDialog?.onConfirm;
+          setConfirmDialog(null);
+          action?.();
+        }}
+      />
+    </>
   );
 }
 

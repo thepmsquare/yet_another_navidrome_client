@@ -335,8 +335,7 @@ describe("SettingsScreen", () => {
   });
 
   it("prompts confirmation when toggling off auto-offline with cached songs", async () => {
-    const { Alert } = require("react-native");
-    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const { ConfirmDialog } = require("@/components/ConfirmDialog");
 
     (db.getAutoCacheCount as jest.Mock).mockReturnValue(3);
     (db.getAutoCacheTotalSize as jest.Mock).mockReturnValue(15 * 1024 * 1024);
@@ -354,12 +353,12 @@ describe("SettingsScreen", () => {
       autoOfflineSwitch.props.onValueChange(false);
     });
 
-    expect(Alert.alert).toHaveBeenCalledWith(
+    const dialog = root.findByType(ConfirmDialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.title).toBe(
       "turn off automatically make available offline",
-      expect.stringContaining("remove 3 offline track(s)"),
-      expect.any(Array),
-      { cancelable: true },
     );
+    expect(dialog.props.message).toContain("remove 3 offline track(s)");
   });
 
   it("does not render sync and force sync in settings (moved to sync screen)", async () => {
@@ -506,8 +505,7 @@ describe("SettingsScreen", () => {
   });
 
   it("shows plaintext credentials disclosure before exporting profile", async () => {
-    const { Alert } = require("react-native");
-    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const { ConfirmDialog } = require("@/components/ConfirmDialog");
     const { exportBackupToFile } = require("@/services/backup");
     (exportBackupToFile as jest.Mock).mockClear();
 
@@ -527,28 +525,20 @@ describe("SettingsScreen", () => {
     });
 
     expect(exportBackupToFile).not.toHaveBeenCalled();
-    expect(alertSpy).toHaveBeenCalledWith(
-      "export profile",
-      expect.stringContaining("plaintext"),
-      expect.arrayContaining([
-        expect.objectContaining({ text: "cancel", style: "cancel" }),
-        expect.objectContaining({ text: "export" }),
-      ]),
-      { cancelable: true },
-    );
+    const dialog = tree.root.findByType(ConfirmDialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.title).toBe("export profile");
+    expect(dialog.props.message).toContain("plaintext");
 
-    const buttonsArg = alertSpy.mock.calls[0][2] as Array<{
-      text: string;
-      onPress?: () => void;
-    }>;
-    const confirmAction = buttonsArg.find((b) => b.text === "export");
-    expect(confirmAction?.onPress).toBeDefined();
+    const confirmBtn = tree.root
+      .findAllByType(Button)
+      .find((b: any) => b.props.accessibilityLabel === "export export profile");
+    expect(confirmBtn).toBeDefined();
 
     await renderer.act(async () => {
-      await confirmAction!.onPress!();
+      await confirmBtn.props.onPress();
     });
 
     expect(exportBackupToFile).toHaveBeenCalledTimes(1);
-    alertSpy.mockRestore();
   });
 });

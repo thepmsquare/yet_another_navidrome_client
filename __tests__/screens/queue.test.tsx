@@ -1,9 +1,14 @@
 import React from "react";
-import { Alert, Platform } from "react-native";
+import { Platform } from "react-native";
 import { IconButton } from "react-native-paper";
 import renderer from "react-test-renderer";
 
 import DownloadQueueScreen from "@/app/(main)/library/queue";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+
+jest.mock("@/components/ConfirmDialog", () => ({
+  ConfirmDialog: () => null,
+}));
 import { getCoverArtBaseUrl } from "@/services/api";
 import { getDownloadQueueState, getSongById, getSongsByIds } from "@/services/db";
 import { isNotificationPermissionGranted } from "@/services/permissions";
@@ -106,7 +111,6 @@ describe("DownloadQueueScreen", () => {
     jest.clearAllMocks();
     queueCallback = null;
     progressCallback = null;
-    jest.spyOn(Alert, "alert").mockImplementation(() => {});
     (getCoverArtBaseUrl as jest.Mock).mockResolvedValue(
       (id?: string | null) => (id ? `https://art/${id}` : null),
     );
@@ -262,17 +266,15 @@ describe("DownloadQueueScreen", () => {
       pressable.props.onPress();
     });
 
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "cancel download",
+    const dialog = component.root.findByType(ConfirmDialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.title).toBe("cancel download");
+    expect(dialog.props.message).toBe(
       "are you sure you want to cancel downloading this track?",
-      expect.any(Array),
     );
 
-    const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-    const confirmBtn = alertCalls[0][2].find((b: any) => b.text === "yes");
-
     renderer.act(() => {
-      confirmBtn.onPress();
+      dialog.props.onConfirm();
     });
 
     expect(cancelSongCaching).toHaveBeenCalledWith("song-active");

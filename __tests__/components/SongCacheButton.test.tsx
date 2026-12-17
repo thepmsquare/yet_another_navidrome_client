@@ -1,7 +1,12 @@
 import React from "react";
 import renderer from "react-test-renderer";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SongCacheButton } from "@/components/SongCacheButton";
+
+jest.mock("@/components/ConfirmDialog", () => ({
+  ConfirmDialog: () => null,
+}));
 import { getSongCacheEntry } from "@/services/db";
 import * as snackbarModule from "@/services/snackbar";
 import { cacheSongManually, isSongCaching } from "@/services/songCache";
@@ -219,9 +224,7 @@ describe("SongCacheButton", () => {
     });
   });
 
-  it("cancels download and cleans up queue and all requesters when user confirms cancel alert", () => {
-    const { Alert } = require("react-native");
-    const { IconButton } = require("react-native-paper");
+  it("cancels download and cleans up queue and all requesters when user confirms cancel dialog", () => {
     const {
       clearAllRequestersForSong,
       removeFromDownloadQueue,
@@ -233,7 +236,6 @@ describe("SongCacheButton", () => {
     } = require("@/services/songCache");
 
     (isSongCaching as jest.Mock).mockReturnValue(true);
-    jest.spyOn(Alert, "alert").mockImplementation(() => {});
 
     let component: any;
     renderer.act(() => {
@@ -252,16 +254,15 @@ describe("SongCacheButton", () => {
       cancelBtn.props.onPress();
     });
 
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "cancel download",
+    const dialog = component.root.findByType(ConfirmDialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.title).toBe("cancel download");
+    expect(dialog.props.message).toBe(
       "are you sure you want to cancel downloading this track?",
-      expect.any(Array),
     );
 
-    const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-    const confirmBtn = alertCalls[0][2].find((b: any) => b.text === "yes");
     renderer.act(() => {
-      confirmBtn.onPress();
+      dialog.props.onConfirm();
     });
 
     expect(cancelSongCaching).toHaveBeenCalledWith("song-cancel-1");
@@ -274,8 +275,7 @@ describe("SongCacheButton", () => {
     });
   });
 
-  it("deletes cached song when user confirms remove alert", async () => {
-    const { Alert } = require("react-native");
+  it("deletes cached song when user confirms remove dialog", async () => {
     const { deleteSongFromCache } = require("@/services/songCache");
 
     const manualEntry: SongCacheRow = {
@@ -286,8 +286,6 @@ describe("SongCacheButton", () => {
       addedAt: "2026-09-01T00:00:00.000Z",
       lastAccessedAt: null,
     };
-
-    jest.spyOn(Alert, "alert").mockImplementation(() => {});
 
     let component: any;
     renderer.act(() => {
@@ -307,16 +305,15 @@ describe("SongCacheButton", () => {
       removeBtn.props.onPress();
     });
 
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "remove offline track",
+    const dialog = component.root.findByType(ConfirmDialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.title).toBe("remove offline track");
+    expect(dialog.props.message).toBe(
       "are you sure you want to remove this offline track?",
-      expect.any(Array),
     );
 
-    const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-    const confirmBtn = alertCalls[0][2].find((b: any) => b.text === "yes");
     await renderer.act(async () => {
-      await confirmBtn.onPress();
+      await dialog.props.onConfirm();
     });
 
     expect(deleteSongFromCache).toHaveBeenCalledWith("song-manual-1");

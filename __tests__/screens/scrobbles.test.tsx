@@ -1,9 +1,13 @@
 import React from "react";
-import { Alert } from "react-native";
 import { Button, IconButton } from "react-native-paper";
 import renderer, { act } from "react-test-renderer";
 
 import PendingScrobblesScreen from "@/app/(main)/library/scrobbles";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+
+jest.mock("@/components/ConfirmDialog", () => ({
+  ConfirmDialog: () => null,
+}));
 import { getCoverArtBaseUrl } from "@/services/api";
 import { getPendingScrobbles, getSongById, getSongsByIds } from "@/services/db";
 import {
@@ -167,8 +171,7 @@ describe("PendingScrobblesScreen", () => {
     snackbarSpy.mockRestore();
   });
 
-  it("triggers individual item deletion with confirmation alert", async () => {
-    jest.spyOn(Alert, "alert");
+  it("triggers individual item deletion with confirmation dialog", async () => {
     (getPendingScrobbles as jest.Mock).mockReturnValue(mockScrobbles);
     (getSongsByIds as jest.Mock).mockReturnValue(mockSongs);
 
@@ -187,18 +190,13 @@ describe("PendingScrobblesScreen", () => {
       deleteButtons[0].props.onPress();
     });
 
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "delete scrobble",
-      expect.stringContaining("are you sure"),
-      expect.any(Array),
-    );
-
-    const alertButtons = (Alert.alert as jest.Mock).mock.calls[0][2];
-    const confirmButton = alertButtons.find((b: any) => b.text === "delete");
-    expect(confirmButton).toBeDefined();
+    const dialog = root.findByType(ConfirmDialog);
+    expect(dialog.props.visible).toBe(true);
+    expect(dialog.props.title).toBe("delete scrobble");
+    expect(dialog.props.message).toContain("are you sure");
 
     act(() => {
-      confirmButton.onPress();
+      dialog.props.onConfirm();
     });
 
     expect(deletePendingScrobble).toHaveBeenCalledWith(1);
