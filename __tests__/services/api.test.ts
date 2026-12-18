@@ -167,6 +167,7 @@ describe("api service", () => {
       expect(res.type).toBe("navidrome");
       expect(global.fetch).toHaveBeenCalledWith(
         "https://music.example.com/rest/ping?f=json",
+        { signal: expect.any(AbortSignal) },
       );
     });
 

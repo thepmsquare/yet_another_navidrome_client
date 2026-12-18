@@ -1,5 +1,17 @@
 # changelog
 
+## unreleased
+
+### user release notes
+
+- add an offline mode toggle in settings and a status banner when offline or when the server is unreachable.
+- automatically fail over to alternative server urls when switching networks or when the active server stops responding.
+
+### internal notes
+
+- extend `DownloadServiceModule.kt` and `modules/download-service/index.ts` with `getNetworkState`, `addNetworkStateListener`, and transport-aware `onNetworkChanged` events (`wifi`, `cellular`, `other`, `none`).
+- add `AbortController` timeouts to `ping` and `pingFastestServer` in `services/api.ts`, `getManualOfflineModeSetting`/`setManualOfflineModeSetting` in `services/db.ts`, `services/connectivity.ts`, `contexts/ConnectivityContext.tsx`, and `components/OfflineStatusBanner.tsx`, with unit tests in `__tests__/services/connectivity.test.ts`.
+
 ## 2.48.0+100
 
 ### user release notes

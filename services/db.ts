@@ -1379,6 +1379,18 @@ export function setDownloadWifiOnlySetting(enabled: boolean): void {
   setSyncMeta("download_wifi_only", String(enabled));
 }
 
+export function getManualOfflineModeSetting(): boolean {
+  const val = getSyncMeta("manual_offline_mode");
+  if (val === null) {
+    return false;
+  }
+  return val === "true";
+}
+
+export function setManualOfflineModeSetting(enabled: boolean): void {
+  setSyncMeta("manual_offline_mode", String(enabled));
+}
+
 export function getPlaybackSpeedSetting(): number {
   const val = getSyncMeta("playback_speed");
   if (val === null) {

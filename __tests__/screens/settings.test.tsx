@@ -199,10 +199,10 @@ describe("SettingsScreen", () => {
 
     const root = tree.root;
     const switches = root.findAllByType(Switch);
-    // There are 4 core switches (autoCache, downloadWifiOnly, playback, haptics) plus 6 home section switches
-    expect(switches.length).toBe(10);
+    // There are 5 core switches (autoCache, offlineMode, downloadWifiOnly, playback, haptics) plus 6 home section switches
+    expect(switches.length).toBe(11);
 
-    const playbackSwitch = switches[2];
+    const playbackSwitch = switches[3];
     expect(playbackSwitch.props.value).toBe(false);
   });
 
@@ -216,7 +216,7 @@ describe("SettingsScreen", () => {
 
     const root = tree.root;
     const switches = root.findAllByType(Switch);
-    const wifiSwitch = switches[1];
+    const wifiSwitch = switches[2];
     expect(wifiSwitch.props.value).toBe(false);
 
     await renderer.act(async () => {
@@ -237,7 +237,7 @@ describe("SettingsScreen", () => {
 
     const root = tree.root;
     const switches = root.findAllByType(Switch);
-    const playbackSwitch = switches[2];
+    const playbackSwitch = switches[3];
 
     await renderer.act(async () => {
       playbackSwitch.props.onValueChange(true);
@@ -256,7 +256,7 @@ describe("SettingsScreen", () => {
 
     const root = tree.root;
     const switches = root.findAllByType(Switch);
-    const hapticsSwitch = switches[3];
+    const hapticsSwitch = switches[4];
     expect(hapticsSwitch.props.value).toBe(true);
   });
 
@@ -270,7 +270,7 @@ describe("SettingsScreen", () => {
 
     const root = tree.root;
     const switches = root.findAllByType(Switch);
-    const hapticsSwitch = switches[3];
+    const hapticsSwitch = switches[4];
 
     await renderer.act(async () => {
       hapticsSwitch.props.onValueChange(true);
@@ -290,7 +290,7 @@ describe("SettingsScreen", () => {
 
     const root = tree.root;
     const switches = root.findAllByType(Switch);
-    const hapticsSwitch = switches[3];
+    const hapticsSwitch = switches[4];
 
     await renderer.act(async () => {
       hapticsSwitch.props.onValueChange(false);

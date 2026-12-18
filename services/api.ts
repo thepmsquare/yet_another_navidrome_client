@@ -125,13 +125,27 @@ export async function getStoredCredentials(): Promise<ServerCredentials> {
   return { serverUrl, username, password };
 }
 
-export async function ping(serverUrl: string): Promise<PingResponse> {
+export const DEFAULT_PING_TIMEOUT_MS = 4000;
+
+export async function ping(
+  serverUrl: string,
+  timeoutMs: number = DEFAULT_PING_TIMEOUT_MS,
+): Promise<PingResponse> {
   // supposed to be used during connect screen.
   // ignoring the status from response as that api needs username version and more.
   const restBase = getRestBaseUrl(serverUrl);
   const defaultQuery = buildDefaultParams();
   const url = `${restBase}/ping?${defaultQuery}`;
-  const response = await fetch(url);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+
   if (!response.ok) {
     throw new Error(`http error: ${response.status}`);
   }
@@ -156,6 +170,7 @@ export interface PingServerResult {
 
 export async function pingFastestServer(
   candidates: ServerUrlItem[],
+  timeoutMs: number = DEFAULT_PING_TIMEOUT_MS,
 ): Promise<PingServerResult> {
   if (candidates.length === 0) {
     throw new Error("no server urls provided");
@@ -164,7 +179,7 @@ export async function pingFastestServer(
   if (candidates.length === 1) {
     const candidate = candidates[0];
     const start = Date.now();
-    const res = await ping(candidate.url);
+    const res = await ping(candidate.url, timeoutMs);
     return {
       candidate,
       latencyMs: Date.now() - start,
@@ -176,7 +191,7 @@ export async function pingFastestServer(
   const pingResults = await Promise.allSettled(
     candidates.map(async (candidate) => {
       const start = Date.now();
-      const res = await ping(candidate.url);
+      const res = await ping(candidate.url, timeoutMs);
       return {
         candidate,
         latencyMs: Date.now() - start,

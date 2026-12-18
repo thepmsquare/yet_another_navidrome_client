@@ -19,6 +19,7 @@ import { ChangelogModal } from "@/components/ChangelogModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DraggableList } from "@/components/DraggableList";
 import { StorageBreakdownSection } from "@/components/StorageBreakdownSection";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { exportBackupToFile } from "@/services/backup";
 import {
   addServerUrl,
@@ -134,6 +135,7 @@ export default function SettingsScreen() {
   const [autoCacheEnabled, setAutoCacheEnabledState] = useState(() =>
     getAutoCacheEnabled(),
   );
+  const { manualOfflineMode, setManualOfflineMode } = useConnectivity();
   const [downloadWifiOnly, setDownloadWifiOnlyState] = useState(() =>
     getDownloadWifiOnlySetting(),
   );
@@ -914,6 +916,36 @@ export default function SettingsScreen() {
             keyboardType="decimal-pad"
             disabled={!autoCacheEnabled || clearingAutoCache}
           />
+        </Surface>
+
+        <Surface
+          elevation={0}
+          style={[
+            settingsStyles.sectionCard,
+            { backgroundColor: theme.colors.surfaceContainerHighest },
+          ]}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: spacing.sm }}>
+              <Text variant="titleMedium">offline mode</Text>
+              <Text
+                variant="bodyMedium"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                only show downloaded music and pause all server requests
+              </Text>
+            </View>
+            <Switch
+              value={manualOfflineMode}
+              onValueChange={setManualOfflineMode}
+            />
+          </View>
         </Surface>
 
         <Surface

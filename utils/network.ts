@@ -1,3 +1,4 @@
+import { reportServerNetworkError } from "@/services/connectivity";
 import { showOfflineSnackbar } from "@/services/snackbar";
 
 /**
@@ -87,6 +88,7 @@ export function isNetworkError(error: unknown): boolean {
  */
 export function handleNetworkOrOfflineError(error: unknown): boolean {
   if (isNetworkError(error)) {
+    reportServerNetworkError();
     showOfflineSnackbar();
     return true;
   }

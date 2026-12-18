@@ -1,8 +1,16 @@
 import { NativeModule, requireNativeModule } from "expo";
 
+export type NetworkTransport = "wifi" | "cellular" | "other" | "none";
+
+export interface NativeNetworkState {
+  isWifi: boolean;
+  isConnected: boolean;
+  transport: NetworkTransport;
+}
+
 type DownloadServiceEvents = {
   onCancelDownload: () => void;
-  onNetworkChanged: (event: { isWifi: boolean }) => void;
+  onNetworkChanged: (event: NativeNetworkState) => void;
 };
 
 declare class DownloadServiceNativeModule extends NativeModule<DownloadServiceEvents> {
@@ -20,6 +28,7 @@ declare class DownloadServiceNativeModule extends NativeModule<DownloadServiceEv
   ): boolean;
   stopForegroundService(): boolean;
   isWifiConnected(): boolean;
+  getNetworkState(): NativeNetworkState;
 }
 
 let DownloadService: DownloadServiceNativeModule | null = null;
@@ -90,6 +99,22 @@ export function isWifiConnected(): boolean {
   }
 }
 
+export function getNetworkState(): NativeNetworkState {
+  if (!DownloadService) {
+    return { isWifi: true, isConnected: true, transport: "wifi" };
+  }
+  try {
+    const state = DownloadService.getNetworkState();
+    return {
+      isWifi: Boolean(state?.isWifi),
+      isConnected: Boolean(state?.isConnected ?? true),
+      transport: state?.transport ?? (state?.isWifi ? "wifi" : "none"),
+    };
+  } catch {
+    return { isWifi: true, isConnected: true, transport: "wifi" };
+  }
+}
+
 export function addNetworkChangeListener(
   listener: (isWifi: boolean) => void,
 ): { remove: () => void } {
@@ -98,6 +123,21 @@ export function addNetworkChangeListener(
   }
   return DownloadService.addListener("onNetworkChanged", (event) => {
     listener(Boolean(event?.isWifi));
+  });
+}
+
+export function addNetworkStateListener(
+  listener: (state: NativeNetworkState) => void,
+): { remove: () => void } {
+  if (!DownloadService) {
+    return { remove: () => {} };
+  }
+  return DownloadService.addListener("onNetworkChanged", (event) => {
+    listener({
+      isWifi: Boolean(event?.isWifi),
+      isConnected: Boolean(event?.isConnected ?? true),
+      transport: event?.transport ?? (event?.isWifi ? "wifi" : "none"),
+    });
   });
 }
 

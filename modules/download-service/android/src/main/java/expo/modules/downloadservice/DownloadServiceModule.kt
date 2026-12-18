@@ -21,12 +21,56 @@ class DownloadServiceModule : Module() {
 
   private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
+  private fun getCurrentNetworkState(): Map<String, Any> {
+    val context = appContext.reactContext ?: return mapOf(
+      "isWifi" to true,
+      "isConnected" to true,
+      "transport" to "wifi",
+    )
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+      ?: return mapOf(
+        "isWifi" to true,
+        "isConnected" to true,
+        "transport" to "wifi",
+      )
+    val activeNetwork = cm.activeNetwork ?: return mapOf(
+      "isWifi" to false,
+      "isConnected" to false,
+      "transport" to "none",
+    )
+    val caps = cm.getNetworkCapabilities(activeNetwork) ?: return mapOf(
+      "isWifi" to false,
+      "isConnected" to false,
+      "transport" to "none",
+    )
+
+    val isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    val isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+    val isOther =
+      caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    val isConnected =
+      isWifi ||
+        isCellular ||
+        isOther ||
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+
+    val transport = when {
+      isWifi -> "wifi"
+      isCellular -> "cellular"
+      isConnected -> "other"
+      else -> "none"
+    }
+
+    return mapOf(
+      "isWifi" to isWifi,
+      "isConnected" to isConnected,
+      "transport" to transport,
+    )
+  }
+
   private fun checkIsWifiConnected(): Boolean {
-    val context = appContext.reactContext ?: return true
-    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
-    val activeNetwork = cm.activeNetwork ?: return false
-    val caps = cm.getNetworkCapabilities(activeNetwork) ?: return false
-    return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    return getCurrentNetworkState()["isWifi"] as? Boolean ?: false
   }
 
   private fun registerNetworkCallback() {
@@ -65,8 +109,7 @@ class DownloadServiceModule : Module() {
   }
 
   private fun notifyNetworkState() {
-    val isWifi = checkIsWifiConnected()
-    instance?.sendEvent("onNetworkChanged", mapOf("isWifi" to isWifi))
+    instance?.sendEvent("onNetworkChanged", getCurrentNetworkState())
   }
 
   override fun definition() = ModuleDefinition {
@@ -88,6 +131,10 @@ class DownloadServiceModule : Module() {
 
     Function("isWifiConnected") {
       checkIsWifiConnected()
+    }
+
+    Function("getNetworkState") {
+      getCurrentNetworkState()
     }
 
     Function("startForegroundService") { title: String, text: String, progress: Int, max: Int ->

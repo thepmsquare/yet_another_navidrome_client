@@ -17,6 +17,8 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { ChangelogModal } from "@/components/ChangelogModal";
 import { ExpandablePlayer } from "@/components/ExpandablePlayer";
 import { LegacyOfflineDownloadsModal } from "@/components/LegacyOfflineDownloadsModal";
+import { OfflineStatusBanner } from "@/components/OfflineStatusBanner";
+import { ConnectivityProvider } from "@/contexts/ConnectivityContext";
 import { PlayerOverlayProvider } from "@/contexts/PlayerOverlayContext";
 import { ping, subscribeAuthState } from "@/services/api";
 import {
@@ -285,12 +287,16 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <PaperProvider theme={paperTheme}>
-          <PlayerOverlayProvider>
-            <SafeAreaView
-              style={layoutStyles.safeArea}
-              edges={["top", "left", "right"]}
-            >
-              {showSpinner ? (
+          <ConnectivityProvider>
+            <PlayerOverlayProvider>
+              <SafeAreaView
+                style={layoutStyles.safeArea}
+                edges={["top", "left", "right"]}
+              >
+                <OfflineStatusBanner
+                  visible={!showSpinner && !isAuthRoute}
+                />
+                {showSpinner ? (
                 <SafeAreaView
                   style={layoutStyles.container}
                   edges={["top", "left", "right"]}
@@ -348,8 +354,9 @@ export default function RootLayout() {
                   {snackbarPayload?.message ?? ""}
                 </Snackbar>
               </Portal>
-            </SafeAreaView>
-          </PlayerOverlayProvider>
+              </SafeAreaView>
+            </PlayerOverlayProvider>
+          </ConnectivityProvider>
         </PaperProvider>
       </GestureHandlerRootView>
     </SafeAreaProvider>
