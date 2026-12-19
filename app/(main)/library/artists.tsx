@@ -13,8 +13,13 @@ import {
 
 import { ArtistRow } from "@/components/ArtistRow";
 import { ArtistsFilterModal } from "@/components/ArtistsFilterModal";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { client_app_sync, getCoverArtBaseUrl } from "@/services/api";
-import { getAllArtists, searchArtists } from "@/services/db";
+import {
+  getAllArtists,
+  searchArtists,
+  searchCachedArtists,
+} from "@/services/db";
 import { artistsStyles } from "@/stylesheets";
 import { ArtistID3, useAppTheme } from "@/types";
 
@@ -38,7 +43,10 @@ const SORT_OPTIONS: SortOption[] = [
 export default function ArtistsScreen() {
   const router = useRouter();
   const theme = useAppTheme();
-  const [artists, setArtists] = useState<ArtistID3[]>(() => getAllArtists());
+  const { manualOfflineMode } = useConnectivity();
+  const [artists, setArtists] = useState<ArtistID3[]>(() =>
+    getAllArtists(manualOfflineMode),
+  );
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("name");
@@ -52,21 +60,26 @@ export default function ArtistsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setArtists(getAllArtists());
-    }, []),
+      setArtists(getAllArtists(manualOfflineMode));
+    }, [manualOfflineMode]),
   );
 
   const onRefresh = useCallback(() => {
+    if (manualOfflineMode) {
+      setArtists(getAllArtists(true));
+      setRefreshing(false);
+      return;
+    }
     setRefreshing(true);
     client_app_sync(false)
       .catch((err) => {
         console.error("failed to refresh artists:", err);
       })
       .finally(() => {
-        setArtists(getAllArtists());
+        setArtists(getAllArtists(false));
         setRefreshing(false);
       });
-  }, []);
+  }, [manualOfflineMode]);
 
   useEffect(() => {
     getCoverArtBaseUrl()
@@ -80,7 +93,9 @@ export default function ArtistsScreen() {
     let result = artists;
 
     if (searchQuery.trim()) {
-      result = searchArtists(searchQuery, 1000);
+      result = manualOfflineMode
+        ? searchCachedArtists(searchQuery, 1000)
+        : searchArtists(searchQuery, 1000);
     }
 
     if (hideEmptyArtists) {
@@ -109,7 +124,7 @@ export default function ArtistsScreen() {
 
       return sortOrder === "asc" ? comparison : -comparison;
     });
-  }, [artists, hideEmptyArtists, searchQuery, sortKey, sortOrder]);
+  }, [artists, hideEmptyArtists, searchQuery, sortKey, sortOrder, manualOfflineMode]);
 
   const currentSortLabel =
     SORT_OPTIONS.find((opt) => opt.key === sortKey)?.label ?? "name";

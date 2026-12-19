@@ -5,6 +5,7 @@ import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { Avatar, Icon, Text, TouchableRipple } from "react-native-paper";
 
 import { AlbumContextMenuModal } from "@/components/AlbumContextMenuModal";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { getCoverArtBaseUrl } from "@/services/api";
 import {
   ARTWORK_SIZE_THUMBNAIL,
@@ -42,6 +43,7 @@ export function AlbumCard({
 }: AlbumCardProps) {
   const theme = useAppTheme();
   const router = useRouter();
+  const { isEffectivelyOffline } = useConnectivity();
   const [menuVisible, setMenuVisible] = useState(false);
   const [internalGetArtUrl, setInternalGetArtUrl] = useState<
     ((id?: string | null) => string | null) | null
@@ -94,15 +96,26 @@ export function AlbumCard({
     }
   }, [album.id]);
 
+  const hasCachedSongs = useMemo(() => {
+    if (!isEffectivelyOffline) return true;
+    try {
+      return getSongsByAlbumId(album.id, true).length > 0;
+    } catch {
+      return true;
+    }
+  }, [album.id, isEffectivelyOffline]);
+
+  const isUncachedOffline = isEffectivelyOffline && !hasCachedSongs;
+
   const hasSongs = useMemo(() => {
-    if (!showPlayButton) return false;
+    if (!showPlayButton || isUncachedOffline) return false;
     try {
       return getSongsByAlbumId(album.id).length > 0;
     } catch (err) {
       console.error("failed to check songs for album card:", err);
       return false;
     }
-  }, [album.id, showPlayButton]);
+  }, [album.id, showPlayButton, isUncachedOffline]);
 
   const handleDismissMenu = useCallback(() => {
     setMenuVisible(false);
@@ -130,7 +143,7 @@ export function AlbumCard({
         style={[width ? { width } : styles.flexContainer, style]}
         testID={testID ?? `album-card-${album.id}`}
       >
-        <View>
+        <View style={isUncachedOffline ? styles.offlineDimmed : undefined}>
           <View style={styles.artworkContainer}>
             {artUrl ? (
               <Image
@@ -237,6 +250,9 @@ export function AlbumCard({
 const styles = StyleSheet.create({
   flexContainer: {
     flex: 1,
+  },
+  offlineDimmed: {
+    opacity: 0.45,
   },
   artworkContainer: {
     width: "100%",

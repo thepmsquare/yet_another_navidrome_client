@@ -1,9 +1,10 @@
 import { useFocusEffect } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { Avatar, Text } from "react-native-paper";
 
 import { AlbumCard } from "@/components/AlbumCard";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { getCoverArtBaseUrl, subscribePlayStats } from "@/services/api";
 import { getMostPlayedAlbums } from "@/services/db";
 import { homeStyles } from "@/stylesheets";
@@ -11,7 +12,12 @@ import { AlbumID3, useAppTheme } from "@/types";
 
 export function MostPlayedSection() {
   const theme = useAppTheme();
-  const [albums, setAlbums] = useState<AlbumID3[]>(() => getMostPlayedAlbums(20));
+  const { manualOfflineMode } = useConnectivity();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const albums = useMemo<AlbumID3[]>(() => {
+    void refreshKey;
+    return getMostPlayedAlbums(20, manualOfflineMode);
+  }, [manualOfflineMode, refreshKey]);
   const [getArtUrl, setGetArtUrl] = useState<
     ((id?: string | null) => string | null) | null
   >(null);
@@ -33,7 +39,7 @@ export function MostPlayedSection() {
   useEffect(() => {
     if (typeof subscribePlayStats === "function") {
       const unsubscribe = subscribePlayStats(() => {
-        setAlbums(getMostPlayedAlbums(20));
+        setRefreshKey((k) => k + 1);
       });
       return unsubscribe;
     }
@@ -41,7 +47,7 @@ export function MostPlayedSection() {
 
   useFocusEffect(
     useCallback(() => {
-      setAlbums(getMostPlayedAlbums(20));
+      setRefreshKey((k) => k + 1);
     }, []),
   );
 

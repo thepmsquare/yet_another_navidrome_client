@@ -18,8 +18,13 @@ import {
 
 import { AlbumCard } from "@/components/AlbumCard";
 import { AlbumRow } from "@/components/AlbumRow";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { client_app_sync, getCoverArtBaseUrl } from "@/services/api";
-import { getAllAlbums, searchAlbums } from "@/services/db";
+import {
+  getAllAlbums,
+  searchAlbums,
+  searchCachedAlbums,
+} from "@/services/db";
 import { albumsStyles } from "@/stylesheets";
 import { AlbumID3, useAppTheme } from "@/types";
 import { spacing } from "@/utils/spacing";
@@ -64,7 +69,10 @@ export default function AlbumsScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const { width: windowWidth } = useWindowDimensions();
-  const [albums, setAlbums] = useState<AlbumID3[]>(() => getAllAlbums());
+  const { manualOfflineMode } = useConnectivity();
+  const [albums, setAlbums] = useState<AlbumID3[]>(() =>
+    getAllAlbums(manualOfflineMode),
+  );
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("name");
@@ -77,21 +85,26 @@ export default function AlbumsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setAlbums(getAllAlbums());
-    }, []),
+      setAlbums(getAllAlbums(manualOfflineMode));
+    }, [manualOfflineMode]),
   );
 
   const onRefresh = useCallback(() => {
+    if (manualOfflineMode) {
+      setAlbums(getAllAlbums(true));
+      setRefreshing(false);
+      return;
+    }
     setRefreshing(true);
     client_app_sync(false)
       .catch((err) => {
         console.error("failed to refresh albums:", err);
       })
       .finally(() => {
-        setAlbums(getAllAlbums());
+        setAlbums(getAllAlbums(false));
         setRefreshing(false);
       });
-  }, []);
+  }, [manualOfflineMode]);
 
   useEffect(() => {
     getCoverArtBaseUrl()
@@ -105,7 +118,9 @@ export default function AlbumsScreen() {
     let result = albums;
 
     if (searchQuery.trim()) {
-      result = searchAlbums(searchQuery, 1000);
+      result = manualOfflineMode
+        ? searchCachedAlbums(searchQuery, 1000)
+        : searchAlbums(searchQuery, 1000);
       if (sortKey === "name" && sortOrder === "asc") {
         return result;
       }
@@ -129,7 +144,7 @@ export default function AlbumsScreen() {
 
       return sortOrder === "asc" ? comparison : -comparison;
     });
-  }, [albums, searchQuery, sortKey, sortOrder]);
+  }, [albums, searchQuery, sortKey, sortOrder, manualOfflineMode]);
 
   const currentSortLabel =
     SORT_OPTIONS.find((opt) => opt.key === sortKey)?.label ?? "title";

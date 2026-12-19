@@ -1,9 +1,10 @@
 import { useFocusEffect } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { Avatar, IconButton, Text } from "react-native-paper";
 
 import { SongRow } from "@/components/SongRow";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { getCoverArtBaseUrl, subscribeSyncState } from "@/services/api";
 import { getAllSongCacheEntries, getRandomSongs } from "@/services/db";
 import { playPlaylist } from "@/services/player";
@@ -13,7 +14,12 @@ import { Child, SongCacheRow, useAppTheme } from "@/types";
 
 export function RandomTracksSection() {
   const theme = useAppTheme();
-  const [tracks, setTracks] = useState<Child[]>(() => getRandomSongs(10));
+  const { manualOfflineMode } = useConnectivity();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const tracks = useMemo<Child[]>(() => {
+    void refreshKey;
+    return manualOfflineMode ? getRandomSongs(10, true) : getRandomSongs(10);
+  }, [manualOfflineMode, refreshKey]);
   const [getArtUrl, setGetArtUrl] = useState<
     ((id?: string | null) => string | null) | null
   >(null);
@@ -41,8 +47,10 @@ export function RandomTracksSection() {
   useFocusEffect(
     useCallback(() => {
       setCacheEntries(getAllSongCacheEntries());
-      setTracks((prev) => (prev.length === 0 ? getRandomSongs(10) : prev));
-    }, []),
+      if (tracks.length === 0) {
+        setRefreshKey((k) => k + 1);
+      }
+    }, [tracks.length]),
   );
 
   useEffect(() => {
@@ -66,7 +74,7 @@ export function RandomTracksSection() {
     if (typeof subscribeSyncState === "function") {
       const unsubscribe = subscribeSyncState((isSyncing) => {
         if (!isSyncing) {
-          setTracks(getRandomSongs(10));
+          setRefreshKey((k) => k + 1);
         }
       });
       return unsubscribe;
@@ -74,7 +82,7 @@ export function RandomTracksSection() {
   }, []);
 
   const handleRefresh = useCallback(() => {
-    setTracks(getRandomSongs(10));
+    setRefreshKey((k) => k + 1);
   }, []);
 
   return (

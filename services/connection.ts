@@ -16,6 +16,28 @@ export interface PingResult {
   serverVersion?: string;
 }
 
+type ServerConnectionListener = () => void;
+const connectionListeners = new Set<ServerConnectionListener>();
+
+export function subscribeServerConnectionChange(
+  listener: ServerConnectionListener,
+): () => void {
+  connectionListeners.add(listener);
+  return () => {
+    connectionListeners.delete(listener);
+  };
+}
+
+function notifyServerConnectionChange(): void {
+  connectionListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch (err) {
+      console.error("server connection listener error:", err);
+    }
+  });
+}
+
 export function normalizeServerUrl(rawUrl: string): string {
   let trimmed = rawUrl.trim();
   if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
@@ -74,6 +96,7 @@ export async function switchActiveServerUrl(
       await SecureStore.setItemAsync("serverUrlLabel", label);
     }
   }
+  notifyServerConnectionChange();
 }
 
 export async function addServerUrl(
@@ -98,6 +121,7 @@ export async function addServerUrl(
   ];
 
   await SecureStore.setItemAsync("serverUrls", JSON.stringify(updated));
+  notifyServerConnectionChange();
   return updated;
 }
 
@@ -112,6 +136,7 @@ export async function removeServerUrl(url: string): Promise<ServerUrlItem[]> {
 
   const updated = state.serverUrls.filter((item) => item.url !== url);
   await SecureStore.setItemAsync("serverUrls", JSON.stringify(updated));
+  notifyServerConnectionChange();
   return updated;
 }
 
@@ -119,6 +144,7 @@ export async function saveServerUrls(
   serverUrls: ServerUrlItem[],
 ): Promise<void> {
   await SecureStore.setItemAsync("serverUrls", JSON.stringify(serverUrls));
+  notifyServerConnectionChange();
 }
 
 export async function pingServerUrl(url: string): Promise<PingResult> {

@@ -30,12 +30,15 @@ jest.mock("@/services/api", () => ({
 
 const mockGetServerConnectionState = jest.fn();
 const mockSwitchActiveServerUrl = jest.fn();
+const mockSubscribeServerConnectionChange = jest.fn();
 
 jest.mock("@/services/connection", () => ({
   getServerConnectionState: (...args: unknown[]) =>
     mockGetServerConnectionState(...args),
   switchActiveServerUrl: (...args: unknown[]) =>
     mockSwitchActiveServerUrl(...args),
+  subscribeServerConnectionChange: (...args: unknown[]) =>
+    mockSubscribeServerConnectionChange(...args),
 }));
 
 const mockGetManualOfflineModeSetting = jest.fn();
@@ -47,13 +50,21 @@ jest.mock("@/services/db", () => ({
     mockSetManualOfflineModeSetting(val),
 }));
 
+const mockShowSnackbar = jest.fn();
+
+jest.mock("@/services/snackbar", () => ({
+  showSnackbar: (...args: unknown[]) => mockShowSnackbar(...args),
+}));
+
 describe("connectivity service", () => {
   let networkListenerCallback: ((state: unknown) => void) | null = null;
+  let connectionChangeCallback: (() => void) | null = null;
   let appStateSpy: jest.SpyInstance;
 
   beforeEach(() => {
     jest.clearAllMocks();
     networkListenerCallback = null;
+    connectionChangeCallback = null;
     _resetConnectivityForTesting();
 
     mockGetManualOfflineModeSetting.mockReturnValue(false);
@@ -65,6 +76,10 @@ describe("connectivity service", () => {
     mockAddNetworkStateListener.mockImplementation((cb) => {
       networkListenerCallback = cb;
       return { remove: jest.fn() };
+    });
+    mockSubscribeServerConnectionChange.mockImplementation((cb) => {
+      connectionChangeCallback = cb;
+      return jest.fn();
     });
     mockGetServerConnectionState.mockResolvedValue({
       activeUrl: "http://192.168.1.10:4533",
@@ -149,6 +164,7 @@ describe("connectivity service", () => {
       "https://music.example.com",
       "remote",
     );
+    expect(mockShowSnackbar).toHaveBeenCalledWith("switched to remote");
     expect(getConnectivityState().activeUrl).toBe("https://music.example.com");
     expect(getConnectivityState().isServerReachable).toBe(true);
   });
@@ -240,5 +256,91 @@ describe("connectivity service", () => {
     reportServerNetworkError();
     await new Promise((r) => setTimeout(r, 0));
     expect(mockPing).toHaveBeenCalled();
+  });
+
+  it("re-checks reachability when server connection config changes", async () => {
+    const stop = startConnectivityMonitor();
+    await new Promise((r) => setTimeout(r, 0));
+    mockPing.mockClear();
+
+    mockPing.mockRejectedValueOnce(new Error("unreachable"));
+    mockPingFastestServer.mockRejectedValueOnce(new Error("unreachable"));
+
+    connectionChangeCallback?.();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(mockPing).toHaveBeenCalledTimes(1);
+    expect(getConnectivityState().isServerReachable).toBe(false);
+    stop();
+  });
+
+  it("races all candidates on manual retry when already unreachable", async () => {
+    mockPing.mockRejectedValueOnce(new Error("timeout"));
+    mockPingFastestServer.mockRejectedValueOnce(new Error("all failed"));
+
+    await checkServerReachability({ force: true });
+    expect(getConnectivityState().isServerReachable).toBe(false);
+
+    mockPing.mockClear();
+    mockPingFastestServer.mockResolvedValueOnce({
+      candidate: { url: "https://music.example.com", label: "remote" },
+      latencyMs: 60,
+      version: "1.16.1",
+    });
+
+    const reachable = await checkServerReachability({
+      force: true,
+      trigger: "manual",
+    });
+
+    expect(reachable).toBe(true);
+    expect(mockPing).not.toHaveBeenCalled();
+    expect(mockPingFastestServer).toHaveBeenCalledWith(
+      [
+        { url: "http://192.168.1.10:4533", label: "home" },
+        { url: "https://music.example.com", label: "remote" },
+      ],
+      3500,
+    );
+    expect(getConnectivityState().activeUrl).toBe("https://music.example.com");
+  });
+
+  it("schedules foreground recovery backoff when unreachable and stops after recovery", async () => {
+    jest.useFakeTimers();
+    const prevAppState = AppState.currentState;
+    Object.defineProperty(AppState, "currentState", {
+      configurable: true,
+      value: "active",
+    });
+
+    try {
+      mockPing.mockRejectedValue(new Error("offline"));
+      mockPingFastestServer.mockRejectedValue(new Error("offline"));
+
+      const stop = startConnectivityMonitor();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(getConnectivityState().isServerReachable).toBe(false);
+
+      mockPingFastestServer.mockResolvedValueOnce({
+        candidate: { url: "https://music.example.com", label: "remote" },
+        latencyMs: 50,
+        version: "1.16.1",
+      });
+
+      await jest.advanceTimersByTimeAsync(5_000);
+      expect(getConnectivityState().isServerReachable).toBe(true);
+
+      const callsAfterRecovery = mockPingFastestServer.mock.calls.length;
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(mockPingFastestServer).toHaveBeenCalledTimes(callsAfterRecovery);
+
+      stop();
+    } finally {
+      Object.defineProperty(AppState, "currentState", {
+        configurable: true,
+        value: prevAppState,
+      });
+      jest.useRealTimers();
+    }
   });
 });

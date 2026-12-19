@@ -26,6 +26,7 @@ import {
   getServerConnectionState,
   pingServerUrl,
   removeServerUrl,
+  subscribeServerConnectionChange,
   switchActiveServerUrl,
 } from "@/services/connection";
 import {
@@ -211,6 +212,20 @@ export default function SettingsScreen() {
   useEffect(() => {
     return subscribeFontFamily((font) => {
       setFontFamilyState(font);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof subscribeServerConnectionChange !== "function") return;
+    return subscribeServerConnectionChange(() => {
+      getServerConnectionState()
+        .then((conn) => {
+          setServerUrls(conn.serverUrls);
+          if (conn.activeUrl) {
+            setServerUrl(conn.activeUrl);
+          }
+        })
+        .catch(() => {});
     });
   }, []);
 

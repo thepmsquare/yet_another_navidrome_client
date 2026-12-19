@@ -16,9 +16,12 @@ import { AlbumRow } from "@/components/AlbumRow";
 import { ArtistRow } from "@/components/ArtistRow";
 import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { SongRow } from "@/components/SongRow";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { client_app_sync, getCoverArtBaseUrl } from "@/services/api";
 import {
   getAllSongCacheEntries,
+  getCachedAlbumIds,
+  getCachedArtistIds,
   getStarredAlbums,
   getStarredArtists,
   getStarredSongs,
@@ -106,10 +109,17 @@ const ARTIST_SORT_OPTIONS: SortOption<ArtistSortKey>[] = [
 export default function FavoritesScreen() {
   const router = useRouter();
   const theme = useAppTheme();
+  const { manualOfflineMode } = useConnectivity();
   const [activeTab, setActiveTab] = useState<FavoriteTab>("tracks");
-  const [songs, setSongs] = useState<Child[]>(() => getStarredSongs());
-  const [albums, setAlbums] = useState<AlbumID3[]>(() => getStarredAlbums());
-  const [artists, setArtists] = useState<ArtistID3[]>(() => getStarredArtists());
+  const [songs, setSongs] = useState<Child[]>(() =>
+    getStarredSongs(manualOfflineMode),
+  );
+  const [albums, setAlbums] = useState<AlbumID3[]>(() =>
+    getStarredAlbums(manualOfflineMode),
+  );
+  const [artists, setArtists] = useState<ArtistID3[]>(() =>
+    getStarredArtists(manualOfflineMode),
+  );
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [trackSortKey, setTrackSortKey] = useState<TrackSortKey>("title");
@@ -127,11 +137,11 @@ export default function FavoritesScreen() {
   );
 
   const refreshData = useCallback(() => {
-    setSongs(getStarredSongs());
-    setAlbums(getStarredAlbums());
-    setArtists(getStarredArtists());
+    setSongs(getStarredSongs(manualOfflineMode));
+    setAlbums(getStarredAlbums(manualOfflineMode));
+    setArtists(getStarredArtists(manualOfflineMode));
     setCacheEntries(getAllSongCacheEntries());
-  }, []);
+  }, [manualOfflineMode]);
 
   useFocusEffect(
     useCallback(() => {
@@ -140,6 +150,11 @@ export default function FavoritesScreen() {
   );
 
   const onRefresh = useCallback(() => {
+    if (manualOfflineMode) {
+      refreshData();
+      setRefreshing(false);
+      return;
+    }
     setRefreshing(true);
     client_app_sync(false)
       .catch((err) => {
@@ -149,7 +164,7 @@ export default function FavoritesScreen() {
         refreshData();
         setRefreshing(false);
       });
-  }, [refreshData]);
+  }, [refreshData, manualOfflineMode]);
 
   useEffect(() => {
     getCoverArtBaseUrl()
@@ -170,6 +185,9 @@ export default function FavoritesScreen() {
 
     if (searchQuery.trim()) {
       result = searchStarredSongs(searchQuery, 1000);
+      if (manualOfflineMode) {
+        result = result.filter((s) => cacheEntries.has(s.id));
+      }
       if (trackSortKey === "title" && trackSortOrder === "asc") {
         return result;
       }
@@ -193,13 +211,17 @@ export default function FavoritesScreen() {
 
       return trackSortOrder === "asc" ? comparison : -comparison;
     });
-  }, [songs, searchQuery, trackSortKey, trackSortOrder]);
+  }, [songs, searchQuery, trackSortKey, trackSortOrder, manualOfflineMode, cacheEntries]);
 
   const processedAlbums = useMemo(() => {
     let result = albums;
 
     if (searchQuery.trim()) {
       result = searchStarredAlbums(searchQuery, 1000);
+      if (manualOfflineMode) {
+        const cachedIds = getCachedAlbumIds();
+        result = result.filter((a) => cachedIds.has(a.id));
+      }
       if (albumSortKey === "name" && albumSortOrder === "asc") {
         return result;
       }
@@ -223,13 +245,17 @@ export default function FavoritesScreen() {
 
       return albumSortOrder === "asc" ? comparison : -comparison;
     });
-  }, [albums, searchQuery, albumSortKey, albumSortOrder]);
+  }, [albums, searchQuery, albumSortKey, albumSortOrder, manualOfflineMode]);
 
   const processedArtists = useMemo(() => {
     let result = artists;
 
     if (searchQuery.trim()) {
       result = searchStarredArtists(searchQuery, 1000);
+      if (manualOfflineMode) {
+        const cachedIds = getCachedArtistIds();
+        result = result.filter((a) => cachedIds.has(a.id));
+      }
       if (artistSortKey === "name" && artistSortOrder === "asc") {
         return result;
       }
@@ -253,7 +279,7 @@ export default function FavoritesScreen() {
 
       return artistSortOrder === "asc" ? comparison : -comparison;
     });
-  }, [artists, searchQuery, artistSortKey, artistSortOrder]);
+  }, [artists, searchQuery, artistSortKey, artistSortOrder, manualOfflineMode]);
 
   const currentSortOptions = useMemo(() => {
     switch (activeTab) {

@@ -6,11 +6,15 @@
 
 - add an offline mode toggle in settings and a status banner when offline or when the server is unreachable.
 - automatically fail over to alternative server urls when switching networks or when the active server stops responding.
+- filter home, library, and search to downloaded music in offline mode, and dim unavailable items while offline.
+- show a snackbar on automatic server url switch and a spinner while checking connection.
 
 ### internal notes
 
 - extend `DownloadServiceModule.kt` and `modules/download-service/index.ts` with `getNetworkState`, `addNetworkStateListener`, and transport-aware `onNetworkChanged` events (`wifi`, `cellular`, `other`, `none`).
 - add `AbortController` timeouts to `ping` and `pingFastestServer` in `services/api.ts`, `getManualOfflineModeSetting`/`setManualOfflineModeSetting` in `services/db.ts`, `services/connectivity.ts`, `contexts/ConnectivityContext.tsx`, and `components/OfflineStatusBanner.tsx`, with unit tests in `__tests__/services/connectivity.test.ts`.
+- add `cachedOnly` filtering to `services/db.ts`, wire `manualOfflineMode` into home, search, library, and detail screens, and dim uncached items in `SongRow` and `AlbumCard` with tests in `__tests__/components/SongRow.offline.test.tsx`.
+- add `subscribeServerConnectionChange` in `services/connection.ts`, foreground recovery backoff, parallel probing when unreachable, and failover snackbar in `services/connectivity.ts`, plus checking spinner in `OfflineStatusBanner.tsx`.
 
 ## 2.48.0+100
 

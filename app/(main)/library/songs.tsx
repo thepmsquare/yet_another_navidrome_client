@@ -13,8 +13,14 @@ import {
 
 import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { SongRow } from "@/components/SongRow";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { client_app_sync, getCoverArtBaseUrl } from "@/services/api";
-import { getAllSongCacheEntries, getAllSongs, searchSongs } from "@/services/db";
+import {
+  getAllSongCacheEntries,
+  getAllSongs,
+  searchCachedSongs,
+  searchSongs,
+} from "@/services/db";
 import { playPlaylist } from "@/services/player";
 import { songsStyles } from "@/stylesheets";
 import { Child, SongCacheRow, useAppTheme } from "@/types";
@@ -54,7 +60,10 @@ const SORT_OPTIONS: SortOption[] = [
 export default function SongsScreen() {
   const router = useRouter();
   const theme = useAppTheme();
-  const [songs, setSongs] = useState<Child[]>(() => getAllSongs());
+  const { manualOfflineMode } = useConnectivity();
+  const [songs, setSongs] = useState<Child[]>(() =>
+    getAllSongs(manualOfflineMode),
+  );
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("title");
@@ -69,22 +78,28 @@ export default function SongsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setSongs(getAllSongs());
+      setSongs(getAllSongs(manualOfflineMode));
       setCacheEntries(getAllSongCacheEntries());
-    }, []),
+    }, [manualOfflineMode]),
   );
 
   const onRefresh = useCallback(() => {
+    if (manualOfflineMode) {
+      setSongs(getAllSongs(true));
+      setCacheEntries(getAllSongCacheEntries());
+      setRefreshing(false);
+      return;
+    }
     setRefreshing(true);
     client_app_sync(false)
       .catch((err) => {
         console.error("failed to refresh songs:", err);
       })
       .finally(() => {
-        setSongs(getAllSongs());
+        setSongs(getAllSongs(false));
         setRefreshing(false);
       });
-  }, []);
+  }, [manualOfflineMode]);
 
   useEffect(() => {
     getCoverArtBaseUrl()
@@ -98,7 +113,9 @@ export default function SongsScreen() {
     let result = songs;
 
     if (searchQuery.trim()) {
-      result = searchSongs(searchQuery, 1000);
+      result = manualOfflineMode
+        ? searchCachedSongs(searchQuery, 1000)
+        : searchSongs(searchQuery, 1000);
       if (sortKey === "title" && sortOrder === "asc") {
         return result;
       }
@@ -122,7 +139,7 @@ export default function SongsScreen() {
 
       return sortOrder === "asc" ? comparison : -comparison;
     });
-  }, [songs, searchQuery, sortKey, sortOrder]);
+  }, [songs, searchQuery, sortKey, sortOrder, manualOfflineMode]);
 
   const currentSortLabel =
     SORT_OPTIONS.find((opt) => opt.key === sortKey)?.label ?? "title";

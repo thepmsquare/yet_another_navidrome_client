@@ -758,93 +758,132 @@ export function clearDatabase(): void {
   `);
 }
 
-export function getAllArtists(): ArtistID3[] {
+const CACHED_SONG_EXISTS_SQL =
+  "EXISTS (SELECT 1 FROM song_cache sc WHERE sc.songId = songs.id)";
+const CACHED_ALBUM_EXISTS_SQL =
+  "EXISTS (SELECT 1 FROM songs s INNER JOIN song_cache sc ON s.id = sc.songId WHERE s.albumId = albums.id)";
+const CACHED_ARTIST_EXISTS_SQL =
+  "EXISTS (SELECT 1 FROM songs s INNER JOIN song_cache sc ON s.id = sc.songId WHERE s.artistId = artists.id)";
+const CACHED_PLAYLIST_EXISTS_SQL =
+  "EXISTS (SELECT 1 FROM playlist_songs ps INNER JOIN song_cache sc ON ps.songId = sc.songId WHERE ps.playlistId = playlists.id)";
+
+export function getAllArtists(cachedOnly: boolean = false): ArtistID3[] {
   const db = getDb();
+  const where = cachedOnly ? ` WHERE ${CACHED_ARTIST_EXISTS_SQL}` : "";
   return db.getAllSync<ArtistID3>(
-    "SELECT * FROM artists ORDER BY name COLLATE NOCASE ASC",
+    `SELECT * FROM artists${where} ORDER BY name COLLATE NOCASE ASC`,
   );
 }
 
-export function getStarredArtists(): ArtistID3[] {
+export function getStarredArtists(cachedOnly: boolean = false): ArtistID3[] {
   const db = getDb();
+  const cachedClause = cachedOnly ? ` AND ${CACHED_ARTIST_EXISTS_SQL}` : "";
   return db.getAllSync<ArtistID3>(
-    "SELECT * FROM artists WHERE starred IS NOT NULL AND starred != '' ORDER BY name COLLATE NOCASE ASC",
+    `SELECT * FROM artists WHERE starred IS NOT NULL AND starred != ''${cachedClause} ORDER BY name COLLATE NOCASE ASC`,
   );
 }
 
-export function getAllAlbums(): AlbumID3[] {
+export function getAllAlbums(cachedOnly: boolean = false): AlbumID3[] {
   const db = getDb();
+  const where = cachedOnly ? ` WHERE ${CACHED_ALBUM_EXISTS_SQL}` : "";
   return db.getAllSync<AlbumID3>(
-    "SELECT * FROM albums ORDER BY name COLLATE NOCASE ASC",
+    `SELECT * FROM albums${where} ORDER BY name COLLATE NOCASE ASC`,
   );
 }
 
-export function getStarredAlbums(): AlbumID3[] {
+export function getStarredAlbums(cachedOnly: boolean = false): AlbumID3[] {
   const db = getDb();
+  const cachedClause = cachedOnly ? ` AND ${CACHED_ALBUM_EXISTS_SQL}` : "";
   return db.getAllSync<AlbumID3>(
-    "SELECT * FROM albums WHERE starred IS NOT NULL AND starred != '' ORDER BY name COLLATE NOCASE ASC",
+    `SELECT * FROM albums WHERE starred IS NOT NULL AND starred != ''${cachedClause} ORDER BY name COLLATE NOCASE ASC`,
   );
 }
 
-export function getMostPlayedAlbums(limit: number = 20): AlbumID3[] {
+export function getMostPlayedAlbums(
+  limit: number = 20,
+  cachedOnly: boolean = false,
+): AlbumID3[] {
   const db = getDb();
+  const cachedClause = cachedOnly ? ` AND ${CACHED_ALBUM_EXISTS_SQL}` : "";
   return db.getAllSync<AlbumID3>(
-    "SELECT * FROM albums WHERE COALESCE(playCount, 0) > 0 ORDER BY playCount DESC, name COLLATE NOCASE ASC LIMIT ?",
+    `SELECT * FROM albums WHERE COALESCE(playCount, 0) > 0${cachedClause} ORDER BY playCount DESC, name COLLATE NOCASE ASC LIMIT ?`,
     [limit],
   );
 }
 
-export function getRecentlyPlayedAlbums(limit: number = 20): AlbumID3[] {
+export function getRecentlyPlayedAlbums(
+  limit: number = 20,
+  cachedOnly: boolean = false,
+): AlbumID3[] {
   const db = getDb();
+  const cachedClause = cachedOnly ? ` AND ${CACHED_ALBUM_EXISTS_SQL}` : "";
   return db.getAllSync<AlbumID3>(
-    "SELECT * FROM albums WHERE played IS NOT NULL AND TRIM(played) != '' ORDER BY played DESC, name COLLATE NOCASE ASC LIMIT ?",
+    `SELECT * FROM albums WHERE played IS NOT NULL AND TRIM(played) != ''${cachedClause} ORDER BY played DESC, name COLLATE NOCASE ASC LIMIT ?`,
     [limit],
   );
 }
 
-export function getNewlyAddedReleases(limit: number = 20): AlbumID3[] {
+export function getNewlyAddedReleases(
+  limit: number = 20,
+  cachedOnly: boolean = false,
+): AlbumID3[] {
   const db = getDb();
+  const cachedClause = cachedOnly ? ` AND ${CACHED_ALBUM_EXISTS_SQL}` : "";
   return db.getAllSync<AlbumID3>(
-    "SELECT * FROM albums WHERE created IS NOT NULL AND TRIM(created) != '' ORDER BY created DESC, name COLLATE NOCASE ASC LIMIT ?",
+    `SELECT * FROM albums WHERE created IS NOT NULL AND TRIM(created) != ''${cachedClause} ORDER BY created DESC, name COLLATE NOCASE ASC LIMIT ?`,
     [limit],
   );
 }
 
-export function getRandomAlbums(limit: number = 20): AlbumID3[] {
+export function getRandomAlbums(
+  limit: number = 20,
+  cachedOnly: boolean = false,
+): AlbumID3[] {
   const db = getDb();
+  const where = cachedOnly ? ` WHERE ${CACHED_ALBUM_EXISTS_SQL}` : "";
   return db.getAllSync<AlbumID3>(
-    "SELECT * FROM albums ORDER BY RANDOM() LIMIT ?",
+    `SELECT * FROM albums${where} ORDER BY RANDOM() LIMIT ?`,
     [limit],
   );
 }
 
-export function getRecentlyReleasedAlbums(limit: number = 20): AlbumID3[] {
+export function getRecentlyReleasedAlbums(
+  limit: number = 20,
+  cachedOnly: boolean = false,
+): AlbumID3[] {
   const db = getDb();
+  const cachedClause = cachedOnly ? ` AND ${CACHED_ALBUM_EXISTS_SQL}` : "";
   return db.getAllSync<AlbumID3>(
-    "SELECT * FROM albums WHERE COALESCE(json_extract(releaseDate, '$.year'), year, 0) > 0 ORDER BY COALESCE(json_extract(releaseDate, '$.year'), year, 0) DESC, COALESCE(json_extract(releaseDate, '$.month'), 0) DESC, COALESCE(json_extract(releaseDate, '$.day'), 0) DESC, name COLLATE NOCASE ASC LIMIT ?",
+    `SELECT * FROM albums WHERE COALESCE(json_extract(releaseDate, '$.year'), year, 0) > 0${cachedClause} ORDER BY COALESCE(json_extract(releaseDate, '$.year'), year, 0) DESC, COALESCE(json_extract(releaseDate, '$.month'), 0) DESC, COALESCE(json_extract(releaseDate, '$.day'), 0) DESC, name COLLATE NOCASE ASC LIMIT ?`,
     [limit],
   );
 }
 
-export function getRandomSongs(limit: number = 10): Child[] {
+export function getRandomSongs(
+  limit: number = 10,
+  cachedOnly: boolean = false,
+): Child[] {
   const db = getDb();
+  const where = cachedOnly ? ` WHERE ${CACHED_SONG_EXISTS_SQL}` : "";
   return db.getAllSync<Child>(
-    "SELECT * FROM songs ORDER BY RANDOM() LIMIT ?",
+    `SELECT * FROM songs${where} ORDER BY RANDOM() LIMIT ?`,
     [limit],
   );
 }
 
-export function getAllSongs(): Child[] {
+export function getAllSongs(cachedOnly: boolean = false): Child[] {
   const db = getDb();
+  const where = cachedOnly ? ` WHERE ${CACHED_SONG_EXISTS_SQL}` : "";
   return db.getAllSync<Child>(
-    "SELECT * FROM songs ORDER BY title COLLATE NOCASE ASC",
+    `SELECT * FROM songs${where} ORDER BY title COLLATE NOCASE ASC`,
   );
 }
 
-export function getStarredSongs(): Child[] {
+export function getStarredSongs(cachedOnly: boolean = false): Child[] {
   const db = getDb();
+  const cachedClause = cachedOnly ? ` AND ${CACHED_SONG_EXISTS_SQL}` : "";
   return db.getAllSync<Child>(
-    "SELECT * FROM songs WHERE starred IS NOT NULL AND starred != '' ORDER BY title COLLATE NOCASE ASC",
+    `SELECT * FROM songs WHERE starred IS NOT NULL AND starred != ''${cachedClause} ORDER BY title COLLATE NOCASE ASC`,
   );
 }
 
@@ -862,10 +901,13 @@ function mapPlaylistRow(row: any): Playlist {
   };
 }
 
-export function getAllPlaylists(): Playlist[] {
+export function getAllPlaylists(cachedOnly: boolean = false): Playlist[] {
   const db = getDb();
+  const where = cachedOnly ? ` WHERE ${CACHED_PLAYLIST_EXISTS_SQL}` : "";
   return db
-    .getAllSync<any>("SELECT * FROM playlists ORDER BY name COLLATE NOCASE ASC")
+    .getAllSync<any>(
+      `SELECT * FROM playlists${where} ORDER BY name COLLATE NOCASE ASC`,
+    )
     .map(mapPlaylistRow);
 }
 
@@ -919,11 +961,18 @@ export function replacePlaylistSongs(
   });
 }
 
-export function getPlaylistSongs(playlistId: string): Child[] {
+export function getPlaylistSongs(
+  playlistId: string,
+  cachedOnly: boolean = false,
+): Child[] {
   const db = getDb();
+  const cachedJoin = cachedOnly
+    ? "INNER JOIN song_cache sc ON s.id = sc.songId"
+    : "";
   return db.getAllSync<Child>(
     `SELECT s.* FROM playlist_songs ps
      INNER JOIN songs s ON ps.songId = s.id
+     ${cachedJoin}
      WHERE ps.playlistId = ?
      ORDER BY ps.position ASC`,
     [playlistId],
@@ -985,16 +1034,18 @@ export function getArtistById(id: string): ArtistID3 | null {
 export function getAlbumsByArtistId(
   artistId: string,
   artistName?: string,
+  cachedOnly: boolean = false,
 ): AlbumID3[] {
   const db = getDb();
+  const cachedClause = cachedOnly ? `AND ${CACHED_ALBUM_EXISTS_SQL}` : "";
   if (artistName) {
     return db.getAllSync<AlbumID3>(
-      "SELECT * FROM albums WHERE artistId = ? OR (artistId IS NULL AND artist = ? COLLATE NOCASE) ORDER BY COALESCE(year, 0) DESC, name COLLATE NOCASE ASC",
+      `SELECT * FROM albums WHERE (artistId = ? OR (artistId IS NULL AND artist = ? COLLATE NOCASE)) ${cachedClause} ORDER BY COALESCE(year, 0) DESC, name COLLATE NOCASE ASC`,
       [artistId, artistName],
     );
   }
   return db.getAllSync<AlbumID3>(
-    "SELECT * FROM albums WHERE artistId = ? ORDER BY COALESCE(year, 0) DESC, name COLLATE NOCASE ASC",
+    `SELECT * FROM albums WHERE artistId = ? ${cachedClause} ORDER BY COALESCE(year, 0) DESC, name COLLATE NOCASE ASC`,
     [artistId],
   );
 }
@@ -1002,16 +1053,18 @@ export function getAlbumsByArtistId(
 export function getSongsByArtistId(
   artistId: string,
   artistName?: string,
+  cachedOnly: boolean = false,
 ): Child[] {
   const db = getDb();
+  const cachedClause = cachedOnly ? `AND ${CACHED_SONG_EXISTS_SQL}` : "";
   if (artistName) {
     return db.getAllSync<Child>(
-      "SELECT * FROM songs WHERE artistId = ? OR (artistId IS NULL AND artist = ? COLLATE NOCASE) ORDER BY COALESCE(playCount, 0) DESC, title COLLATE NOCASE ASC",
+      `SELECT * FROM songs WHERE (artistId = ? OR (artistId IS NULL AND artist = ? COLLATE NOCASE)) ${cachedClause} ORDER BY COALESCE(playCount, 0) DESC, title COLLATE NOCASE ASC`,
       [artistId, artistName],
     );
   }
   return db.getAllSync<Child>(
-    "SELECT * FROM songs WHERE artistId = ? ORDER BY COALESCE(playCount, 0) DESC, title COLLATE NOCASE ASC",
+    `SELECT * FROM songs WHERE artistId = ? ${cachedClause} ORDER BY COALESCE(playCount, 0) DESC, title COLLATE NOCASE ASC`,
     [artistId],
   );
 }
@@ -1055,10 +1108,14 @@ export function getAlbumById(id: string): AlbumID3 | null {
   return db.getFirstSync<AlbumID3>("SELECT * FROM albums WHERE id = ?", [id]);
 }
 
-export function getSongsByAlbumId(albumId: string): Child[] {
+export function getSongsByAlbumId(
+  albumId: string,
+  cachedOnly: boolean = false,
+): Child[] {
   const db = getDb();
+  const cachedClause = cachedOnly ? ` AND ${CACHED_SONG_EXISTS_SQL}` : "";
   return db.getAllSync<Child>(
-    "SELECT * FROM songs WHERE albumId = ? ORDER BY discNumber ASC, track ASC, title COLLATE NOCASE ASC",
+    `SELECT * FROM songs WHERE albumId = ?${cachedClause} ORDER BY discNumber ASC, track ASC, title COLLATE NOCASE ASC`,
     [albumId],
   );
 }
@@ -1178,6 +1235,30 @@ export function getSongCacheEntry(songId: string): SongCacheRow | null {
     "SELECT * FROM song_cache WHERE songId = ?",
     [songId],
   );
+}
+
+export function getCachedAlbumIds(): Set<string> {
+  const db = getDb();
+  const rows = db.getAllSync<{ albumId: string }>(
+    "SELECT DISTINCT s.albumId FROM songs s INNER JOIN song_cache sc ON s.id = sc.songId WHERE s.albumId IS NOT NULL",
+  );
+  return new Set(rows.map((r) => r.albumId));
+}
+
+export function getCachedArtistIds(): Set<string> {
+  const db = getDb();
+  const rows = db.getAllSync<{ artistId: string }>(
+    "SELECT DISTINCT s.artistId FROM songs s INNER JOIN song_cache sc ON s.id = sc.songId WHERE s.artistId IS NOT NULL",
+  );
+  return new Set(rows.map((r) => r.artistId));
+}
+
+export function getCachedPlaylistIds(): Set<string> {
+  const db = getDb();
+  const rows = db.getAllSync<{ playlistId: string }>(
+    "SELECT DISTINCT ps.playlistId FROM playlist_songs ps INNER JOIN song_cache sc ON ps.songId = sc.songId",
+  );
+  return new Set(rows.map((r) => r.playlistId));
 }
 
 export function getAllSongCacheEntries(): Map<string, SongCacheRow> {
@@ -1893,7 +1974,11 @@ export function searchCachedArtists(query: string, limit: number = 20): ArtistID
   return db.getAllSync<ArtistID3>(sql, queryParams);
 }
 
-export function searchPlaylists(query: string, limit: number = 20): Playlist[] {
+export function searchPlaylists(
+  query: string,
+  limit: number = 20,
+  cachedOnly: boolean = false,
+): Playlist[] {
   const trimmed = query.trim();
   if (!trimmed) return [];
 
@@ -1924,9 +2009,10 @@ export function searchPlaylists(query: string, limit: number = 20): Playlist[] {
     }
   }
 
+  const cachedClause = cachedOnly ? `AND ${CACHED_PLAYLIST_EXISTS_SQL}` : "";
   const sql = `
     SELECT * FROM playlists
-    WHERE ${whereClause}
+    WHERE (${whereClause}) ${cachedClause}
     ORDER BY
       CASE
         WHEN name LIKE ? ESCAPE '\\' THEN 1

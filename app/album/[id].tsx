@@ -8,6 +8,7 @@ import { AppBottomBar, TabKey } from "@/components/AppBottomBar";
 import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { ModalArtViewer } from "@/components/ModalArtViewer";
 import { SongRow } from "@/components/SongRow";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { useProgressiveArtwork } from "@/hooks/useProgressiveArtwork";
 import { getAlbum, getCoverArtBaseUrl } from "@/services/api";
 import { ArtworkSize } from "@/services/coverArtCache";
@@ -27,6 +28,7 @@ export default function AlbumDetailScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
+  const { manualOfflineMode } = useConnectivity();
 
   const [refreshKey, setRefreshKey] = useState<number>(0);
   const album = useMemo(() => {
@@ -35,8 +37,8 @@ export default function AlbumDetailScreen() {
   }, [id, refreshKey]);
   const songs = useMemo(() => {
     void refreshKey;
-    return id ? getSongsByAlbumId(id) : [];
-  }, [id, refreshKey]);
+    return id ? getSongsByAlbumId(id, manualOfflineMode) : [];
+  }, [id, refreshKey, manualOfflineMode]);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [cacheEntries, setCacheEntries] = useState<Map<string, SongCacheRow>>(() =>
     getAllSongCacheEntries(),
@@ -48,6 +50,11 @@ export default function AlbumDetailScreen() {
 
   const onRefresh = useCallback(() => {
     if (!id) return;
+    if (manualOfflineMode) {
+      setRefreshKey((k) => k + 1);
+      setRefreshing(false);
+      return;
+    }
     setRefreshing(true);
     getAlbum(id)
       .then((albumWithSongs) => {
@@ -65,7 +72,7 @@ export default function AlbumDetailScreen() {
       .finally(() => {
         setRefreshing(false);
       });
-  }, [id]);
+  }, [id, manualOfflineMode]);
 
   useFocusEffect(
     useCallback(() => {

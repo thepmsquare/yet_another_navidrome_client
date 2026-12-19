@@ -1,9 +1,10 @@
 import { useFocusEffect } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { Avatar, Text } from "react-native-paper";
 
 import { AlbumCard } from "@/components/AlbumCard";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { getCoverArtBaseUrl, subscribeSyncState } from "@/services/api";
 import { getRecentlyReleasedAlbums } from "@/services/db";
 import { homeStyles } from "@/stylesheets";
@@ -11,9 +12,12 @@ import { AlbumID3, useAppTheme } from "@/types";
 
 export function RecentlyReleasedSection() {
   const theme = useAppTheme();
-  const [albums, setAlbums] = useState<AlbumID3[]>(() =>
-    getRecentlyReleasedAlbums(20),
-  );
+  const { manualOfflineMode } = useConnectivity();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const albums = useMemo<AlbumID3[]>(() => {
+    void refreshKey;
+    return getRecentlyReleasedAlbums(20, manualOfflineMode);
+  }, [manualOfflineMode, refreshKey]);
   const [getArtUrl, setGetArtUrl] = useState<
     ((id?: string | null) => string | null) | null
   >(null);
@@ -39,7 +43,7 @@ export function RecentlyReleasedSection() {
     if (typeof subscribeSyncState === "function") {
       const unsubscribe = subscribeSyncState((isSyncing) => {
         if (!isSyncing) {
-          setAlbums(getRecentlyReleasedAlbums(20));
+          setRefreshKey((k) => k + 1);
         }
       });
       return unsubscribe;
@@ -48,7 +52,7 @@ export function RecentlyReleasedSection() {
 
   useFocusEffect(
     useCallback(() => {
-      setAlbums(getRecentlyReleasedAlbums(20));
+      setRefreshKey((k) => k + 1);
     }, []),
   );
 

@@ -9,17 +9,21 @@ import {
 import { ping, pingFastestServer } from "@/services/api";
 import {
   getServerConnectionState,
+  subscribeServerConnectionChange,
   switchActiveServerUrl,
 } from "@/services/connection";
 import {
   getManualOfflineModeSetting,
   setManualOfflineModeSetting,
 } from "@/services/db";
+import { showSnackbar } from "@/services/snackbar";
 
 export type ConnectivityCheckTrigger =
   | "startup"
   | "foreground"
   | "network-change"
+  | "config-change"
+  | "recovery"
   | "error"
   | "manual";
 
@@ -36,6 +40,7 @@ export interface ConnectivityState {
 
 export const REACHABILITY_COOLDOWN_MS = 10_000;
 export const PROBE_TIMEOUT_MS = 3_500;
+export const RECOVERY_BACKOFF_STEPS_MS = [5_000, 10_000, 20_000, 30_000];
 
 type ConnectivityListener = (state: ConnectivityState) => void;
 
@@ -54,6 +59,59 @@ let state: ConnectivityState = {
 
 let inFlightCheck: Promise<boolean> | null = null;
 let stopMonitorFn: (() => void) | null = null;
+let recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+let recoveryAttempt = 0;
+let isSwitchingUrlInternally = false;
+
+function clearRecoveryTimer(resetAttempt: boolean = false): void {
+  if (recoveryTimer !== null) {
+    clearTimeout(recoveryTimer);
+    recoveryTimer = null;
+  }
+  if (resetAttempt) {
+    recoveryAttempt = 0;
+  }
+}
+
+function scheduleRecoveryIfNeeded(): void {
+  if (
+    !stopMonitorFn ||
+    state.manualOfflineMode ||
+    !state.isNetworkConnected ||
+    state.isServerReachable ||
+    AppState.currentState !== "active"
+  ) {
+    return;
+  }
+  if (recoveryTimer !== null) {
+    return;
+  }
+
+  const delayMs =
+    RECOVERY_BACKOFF_STEPS_MS[
+      Math.min(recoveryAttempt, RECOVERY_BACKOFF_STEPS_MS.length - 1)
+    ];
+  recoveryAttempt += 1;
+
+  recoveryTimer = setTimeout(() => {
+    recoveryTimer = null;
+    void checkServerReachability({ force: true, trigger: "recovery" });
+  }, delayMs);
+}
+
+async function switchActiveUrlInternal(
+  url: string,
+  label?: string | null,
+): Promise<void> {
+  isSwitchingUrlInternally = true;
+  try {
+    await switchActiveServerUrl(url, label);
+    const targetName = label?.trim() ? label.trim() : url;
+    showSnackbar(`switched to ${targetName}`);
+  } finally {
+    isSwitchingUrlInternally = false;
+  }
+}
 
 function computeEffectivelyOffline(
   manualOfflineMode: boolean,
@@ -142,11 +200,14 @@ export async function checkServerReachability(options?: {
   if (
     !force &&
     trigger !== "network-change" &&
+    trigger !== "config-change" &&
     state.lastCheckedAt !== null &&
     now - state.lastCheckedAt < REACHABILITY_COOLDOWN_MS
   ) {
     return state.isServerReachable;
   }
+
+  clearRecoveryTimer(false);
 
   inFlightCheck = (async () => {
     updateState({ isChecking: true });
@@ -164,17 +225,23 @@ export async function checkServerReachability(options?: {
         return false;
       }
 
-      // On network transport switches with multiple URLs, race all candidates
-      // so we switch to a faster LAN URL when arriving home or remote URL when leaving.
-      if (trigger === "network-change" && candidates.length > 1) {
+      // Race all candidates in parallel on network switches, or when already
+      // unreachable (unless the user just explicitly picked an active URL).
+      const shouldRaceAll =
+        candidates.length > 1 &&
+        (trigger === "network-change" ||
+          (!state.isServerReachable && trigger !== "config-change"));
+
+      if (shouldRaceAll) {
         try {
           const fastest = await pingFastestServer(candidates, PROBE_TIMEOUT_MS);
           if (fastest.candidate.url !== currentActiveUrl) {
-            await switchActiveServerUrl(
+            await switchActiveUrlInternal(
               fastest.candidate.url,
               fastest.candidate.label,
             );
           }
+          clearRecoveryTimer(true);
           updateState({
             isServerReachable: true,
             activeUrl: fastest.candidate.url,
@@ -195,6 +262,7 @@ export async function checkServerReachability(options?: {
       if (currentActiveUrl) {
         try {
           await ping(currentActiveUrl, PROBE_TIMEOUT_MS);
+          clearRecoveryTimer(true);
           updateState({
             isServerReachable: true,
             activeUrl: currentActiveUrl,
@@ -210,10 +278,11 @@ export async function checkServerReachability(options?: {
       if (fallbacks.length > 0) {
         try {
           const fastest = await pingFastestServer(fallbacks, PROBE_TIMEOUT_MS);
-          await switchActiveServerUrl(
+          await switchActiveUrlInternal(
             fastest.candidate.url,
             fastest.candidate.label,
           );
+          clearRecoveryTimer(true);
           updateState({
             isServerReachable: true,
             activeUrl: fastest.candidate.url,
@@ -240,6 +309,7 @@ export async function checkServerReachability(options?: {
     } finally {
       updateState({ isChecking: false });
       inFlightCheck = null;
+      scheduleRecoveryIfNeeded();
     }
   })();
 
@@ -253,13 +323,16 @@ export function setManualOfflineMode(enabled: boolean): void {
     // ignore if db is unavailable
   }
   updateState({ manualOfflineMode: enabled });
-  if (!enabled) {
+  if (enabled) {
+    clearRecoveryTimer(true);
+  } else {
     void checkServerReachability({ force: true, trigger: "manual" });
   }
 }
 
 export function reportServerSuccess(): void {
   if (state.manualOfflineMode) return;
+  clearRecoveryTimer(true);
   if (!state.isServerReachable) {
     updateState({
       isServerReachable: true,
@@ -284,6 +357,7 @@ function handleNativeNetworkChange(nativeState: NativeNetworkState): void {
   });
 
   if (!nativeState.isConnected) {
+    clearRecoveryTimer(true);
     return;
   }
 
@@ -292,6 +366,7 @@ function handleNativeNetworkChange(nativeState: NativeNetworkState): void {
     prevTransport !== nativeState.transport ||
     !state.isServerReachable
   ) {
+    clearRecoveryTimer(true);
     void checkServerReachability({ force: true, trigger: "network-change" });
   }
 }
@@ -317,12 +392,23 @@ export function startConnectivityMonitor(): () => void {
   });
 
   const networkSub = addNetworkStateListener(handleNativeNetworkChange);
+  const connectionSub = subscribeServerConnectionChange(() => {
+    if (isSwitchingUrlInternally || state.manualOfflineMode) {
+      return;
+    }
+    clearRecoveryTimer(true);
+    void checkServerReachability({ force: true, trigger: "config-change" });
+  });
 
   let lastAppState: AppStateStatus = AppState.currentState;
   const appStateSub = AppState.addEventListener("change", (nextAppState) => {
     const cameToForeground =
       lastAppState !== "active" && nextAppState === "active";
     lastAppState = nextAppState;
+    if (nextAppState !== "active") {
+      clearRecoveryTimer(false);
+      return;
+    }
     if (cameToForeground) {
       const latestNative = getNetworkState();
       updateState({
@@ -338,7 +424,9 @@ export function startConnectivityMonitor(): () => void {
   }
 
   stopMonitorFn = () => {
+    clearRecoveryTimer(true);
     networkSub.remove();
+    connectionSub();
     appStateSub.remove();
     stopMonitorFn = null;
   };
@@ -347,6 +435,8 @@ export function startConnectivityMonitor(): () => void {
 }
 
 export function _resetConnectivityForTesting(): void {
+  clearRecoveryTimer(true);
+  isSwitchingUrlInternally = false;
   if (stopMonitorFn) {
     stopMonitorFn();
   }

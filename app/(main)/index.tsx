@@ -4,6 +4,7 @@ import { RefreshControl, ScrollView, View } from "react-native";
 import { Surface, Text } from "react-native-paper";
 
 import { HOME_SECTIONS, type HomeSectionDefinition } from "@/components/home";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { client_app_sync } from "@/services/api";
 import { getHomeSections, resolveHomeSections } from "@/services/homeSections";
 import { homeStyles } from "@/stylesheets";
@@ -11,6 +12,7 @@ import { useAppTheme } from "@/types";
 
 export default function HomeScreen() {
   const theme = useAppTheme();
+  const { manualOfflineMode } = useConnectivity();
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [sections, setSections] =
     useState<HomeSectionDefinition[]>(HOME_SECTIONS);
@@ -36,6 +38,11 @@ export default function HomeScreen() {
   );
 
   const onRefresh = useCallback(() => {
+    if (manualOfflineMode) {
+      loadSections();
+      setRefreshing(false);
+      return;
+    }
     setRefreshing(true);
     client_app_sync(false)
       .catch((err) => {
@@ -44,7 +51,7 @@ export default function HomeScreen() {
       .finally(() => {
         setRefreshing(false);
       });
-  }, []);
+  }, [manualOfflineMode, loadSections]);
 
   return (
     <Surface style={homeStyles.page}>

@@ -4,9 +4,12 @@ import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { Avatar, IconButton, Text, TouchableRipple } from "react-native-paper";
 
 import { SongContextMenuModal } from "@/components/SongContextMenuModal";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { getCoverArtBaseUrl } from "@/services/api";
 import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
+import { getSongCacheEntry } from "@/services/db";
 import { playSong, usePlayerState } from "@/services/player";
+import { subscribeSongCache } from "@/services/songCache";
 import { Child, SongCacheRow, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
 import { shape, spacing } from "@/utils/spacing";
@@ -62,6 +65,8 @@ export function SongRow({
 }: SongRowProps) {
   const theme = useAppTheme();
   const playerState = usePlayerState();
+  const { isEffectivelyOffline } = useConnectivity();
+  const [cacheVersion, setCacheVersion] = useState(0);
   const [menuVisible, setMenuVisible] = useState(false);
   const [internalGetArtUrl, setInternalGetArtUrl] = useState<
     ((id?: string | null) => string | null) | null
@@ -77,6 +82,32 @@ export function SongRow({
         console.error("failed to get cover art url helper in song row:", err),
       );
   }, [propGetArtUrl, showCoverArt]);
+
+  useEffect(() => {
+    if (initialCacheEntry !== undefined || !isEffectivelyOffline) return;
+    return subscribeSongCache(({ songId }) => {
+      if (songId === song.id) {
+        setCacheVersion((v) => v + 1);
+      }
+    });
+  }, [initialCacheEntry, isEffectivelyOffline, song.id]);
+
+  const isCached = useMemo(() => {
+    void cacheVersion;
+    if (initialCacheEntry !== undefined) {
+      return Boolean(initialCacheEntry);
+    }
+    if (!isEffectivelyOffline) {
+      return true;
+    }
+    try {
+      return Boolean(getSongCacheEntry(song.id));
+    } catch {
+      return true;
+    }
+  }, [initialCacheEntry, isEffectivelyOffline, song.id, cacheVersion]);
+
+  const isUncachedOffline = isEffectivelyOffline && !isCached;
 
   const isActive = useMemo(() => {
     if (explicitIsActive !== undefined) return explicitIsActive;
@@ -146,14 +177,14 @@ export function SongRow({
       <TouchableRipple
         onPress={handlePress}
         onLongPress={handleLongPress}
-        disabled={disabled}
+        disabled={disabled || isUncachedOffline}
         accessibilityRole="button"
         accessibilityLabel={a11yLabel}
         accessibilityHint="tap to play, long-press for options"
         style={[styles.container, style]}
         testID={testID ?? `song-row-${song.id}`}
       >
-        <View style={styles.rowContent}>
+        <View style={[styles.rowContent, isUncachedOffline && styles.offlineDimmed]}>
           {leftActions}
           {/* Left Element: Track Number or Cover Art */}
           {showTrackNumber ? (
@@ -319,6 +350,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
+  },
+  offlineDimmed: {
+    opacity: 0.45,
   },
   durationText: {
     marginRight: spacing.xs,

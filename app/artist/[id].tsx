@@ -10,6 +10,7 @@ import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { ModalArtViewer } from "@/components/ModalArtViewer";
 import { RichHtmlText } from "@/components/RichHtmlText";
 import { SongRow } from "@/components/SongRow";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { useProgressiveArtwork } from "@/hooks/useProgressiveArtwork";
 import {
   getArtistInfo,
@@ -41,6 +42,7 @@ export default function ArtistDetailScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
+  const { manualOfflineMode } = useConnectivity();
 
   const [artist, setArtist] = useState<ArtistID3 | null>(() =>
     id ? getArtistById(id) : null,
@@ -60,13 +62,17 @@ export default function ArtistDetailScreen() {
 
   const albums: AlbumID3[] = useMemo(() => {
     if (!id) return [];
-    return getAlbumsByArtistId(id, artist?.name);
-  }, [id, artist?.name]);
+    return manualOfflineMode
+      ? getAlbumsByArtistId(id, artist?.name, true)
+      : getAlbumsByArtistId(id, artist?.name);
+  }, [id, artist?.name, manualOfflineMode]);
 
   const songs: Child[] = useMemo(() => {
     if (!id) return [];
-    return getSongsByArtistId(id, artist?.name);
-  }, [id, artist?.name]);
+    return manualOfflineMode
+      ? getSongsByArtistId(id, artist?.name, true)
+      : getSongsByArtistId(id, artist?.name);
+  }, [id, artist?.name, manualOfflineMode]);
 
   useFocusEffect(
     useCallback(() => {

@@ -15,6 +15,7 @@ import { AlbumRow } from "@/components/AlbumRow";
 import { ArtistRow } from "@/components/ArtistRow";
 import { PlaylistRow } from "@/components/PlaylistRow";
 import { SongRow } from "@/components/SongRow";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { getCoverArtBaseUrl } from "@/services/api";
 import {
   addRecentSearch,
@@ -48,9 +49,11 @@ const CATEGORIES: { label: string; value: SearchCategory }[] = [
 export default function SearchScreen() {
   const router = useRouter();
   const theme = useAppTheme();
+  const { manualOfflineMode } = useConnectivity();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<SearchCategory>("all");
   const [offlineOnly, setOfflineOnly] = useState(false);
+  const effectiveOfflineOnly = offlineOnly || manualOfflineMode;
   const [getArtUrl, setGetArtUrl] = useState<
     ((id?: string | null) => string | null) | null
   >(null);
@@ -115,34 +118,37 @@ export default function SearchScreen() {
     void cacheEntries;
     if (!searchQuery.trim()) return [];
     const limit = activeCategory === "songs" ? 100 : 5;
-    return offlineOnly
+    return effectiveOfflineOnly
       ? searchCachedSongs(searchQuery, limit)
       : searchSongs(searchQuery, limit);
-  }, [searchQuery, activeCategory, offlineOnly, cacheEntries]);
+  }, [searchQuery, activeCategory, effectiveOfflineOnly, cacheEntries]);
 
   const albums = useMemo(() => {
     void cacheEntries;
     if (!searchQuery.trim()) return [];
     const limit = activeCategory === "albums" ? 50 : 5;
-    return offlineOnly
+    return effectiveOfflineOnly
       ? searchCachedAlbums(searchQuery, limit)
       : searchAlbums(searchQuery, limit);
-  }, [searchQuery, activeCategory, offlineOnly, cacheEntries]);
+  }, [searchQuery, activeCategory, effectiveOfflineOnly, cacheEntries]);
 
   const artists = useMemo(() => {
     void cacheEntries;
     if (!searchQuery.trim()) return [];
     const limit = activeCategory === "artists" ? 50 : 5;
-    return offlineOnly
+    return effectiveOfflineOnly
       ? searchCachedArtists(searchQuery, limit)
       : searchArtists(searchQuery, limit);
-  }, [searchQuery, activeCategory, offlineOnly, cacheEntries]);
+  }, [searchQuery, activeCategory, effectiveOfflineOnly, cacheEntries]);
 
   const playlists = useMemo(() => {
+    void cacheEntries;
     if (!searchQuery.trim()) return [];
-    if (offlineOnly) return [];
-    return searchPlaylists(searchQuery, activeCategory === "playlists" ? 50 : 5);
-  }, [searchQuery, activeCategory, offlineOnly]);
+    const limit = activeCategory === "playlists" ? 50 : 5;
+    return effectiveOfflineOnly
+      ? searchPlaylists(searchQuery, limit, true)
+      : searchPlaylists(searchQuery, limit);
+  }, [searchQuery, activeCategory, effectiveOfflineOnly, cacheEntries]);
 
   const totalResults =
     songs.length + albums.length + artists.length + playlists.length;
@@ -241,8 +247,9 @@ export default function SearchScreen() {
           contentContainerStyle={searchStyles.chipScrollContent}
         >
           <Chip
-            icon={offlineOnly ? "cloud-check" : "cloud-outline"}
-            selected={offlineOnly}
+            icon={effectiveOfflineOnly ? "cloud-check" : "cloud-outline"}
+            selected={effectiveOfflineOnly}
+            disabled={manualOfflineMode}
             onPress={() => setOfflineOnly((prev) => !prev)}
             style={searchStyles.chip}
             showSelectedOverlay
@@ -340,7 +347,7 @@ export default function SearchScreen() {
             variant="bodySmall"
             style={[searchStyles.emptyText, { color: theme.colors.outline }]}
           >
-            {offlineOnly
+            {effectiveOfflineOnly
               ? `no offline results found for "${searchQuery}"`
               : `no results found for "${searchQuery}"`}
           </Text>
@@ -432,7 +439,7 @@ export default function SearchScreen() {
           ListEmptyComponent={
             <View style={searchStyles.emptyContainer}>
               <Text variant="bodyLarge">
-                {offlineOnly ? "no offline tracks found" : "no tracks found"}
+                {effectiveOfflineOnly ? "no offline tracks found" : "no tracks found"}
               </Text>
             </View>
           }
@@ -448,7 +455,7 @@ export default function SearchScreen() {
           ListEmptyComponent={
             <View style={searchStyles.emptyContainer}>
               <Text variant="bodyLarge">
-                {offlineOnly ? "no offline albums found" : "no albums found"}
+                {effectiveOfflineOnly ? "no offline albums found" : "no albums found"}
               </Text>
             </View>
           }
@@ -464,7 +471,7 @@ export default function SearchScreen() {
           ListEmptyComponent={
             <View style={searchStyles.emptyContainer}>
               <Text variant="bodyLarge">
-                {offlineOnly ? "no offline artists found" : "no artists found"}
+                {effectiveOfflineOnly ? "no offline artists found" : "no artists found"}
               </Text>
             </View>
           }
@@ -480,7 +487,7 @@ export default function SearchScreen() {
           ListEmptyComponent={
             <View style={searchStyles.emptyContainer}>
               <Text variant="bodyLarge">
-                {offlineOnly ? "no offline playlists found" : "no playlists found"}
+                {effectiveOfflineOnly ? "no offline playlists found" : "no playlists found"}
               </Text>
             </View>
           }

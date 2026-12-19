@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Icon, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Button, Icon, Text, useTheme } from "react-native-paper";
 
 import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { spacing } from "@/utils/spacing";
@@ -41,7 +41,11 @@ export function OfflineStatusBanner({
   return (
     <View style={[styles.container, { backgroundColor }]}>
       <View style={styles.left}>
-        <Icon source={iconName} size={18} color={textColor} />
+        {!isManual && isChecking ? (
+          <ActivityIndicator size={16} color={textColor} />
+        ) : (
+          <Icon source={iconName} size={18} color={textColor} />
+        )}
         <Text
           variant="labelLarge"
           numberOfLines={1}

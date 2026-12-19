@@ -13,6 +13,7 @@ import {
 import { DetailActionsRow } from "@/components/DetailActionsRow";
 import { ModalArtViewer } from "@/components/ModalArtViewer";
 import { SongRow } from "@/components/SongRow";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { useProgressiveArtwork } from "@/hooks/useProgressiveArtwork";
 import {
   getCoverArtBaseUrl,
@@ -42,15 +43,16 @@ export default function PlaylistDetailScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { manualOfflineMode } = useConnectivity();
 
   const [playlist, setPlaylist] = useState<Playlist | null>(() =>
     id ? getPlaylistById(id) : null,
   );
   const [songs, setSongs] = useState<Child[]>(() =>
-    id ? getPlaylistSongs(id) : [],
+    id ? getPlaylistSongs(id, manualOfflineMode) : [],
   );
   const [loading, setLoading] = useState<boolean>(
-    () => Boolean(id) && songs.length === 0,
+    () => Boolean(id) && !manualOfflineMode && songs.length === 0,
   );
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [currentUsername, setCurrentUsername] = useState<string | null>(null);
@@ -71,6 +73,11 @@ export default function PlaylistDetailScreen() {
         return;
       }
       if (id) {
+        if (manualOfflineMode) {
+          setPlaylist(getPlaylistById(id));
+          setSongs(getPlaylistSongs(id, true));
+          return;
+        }
         getPlaylist(id)
           .then((fullPlaylist) => {
             setPlaylist(fullPlaylist);
@@ -80,7 +87,7 @@ export default function PlaylistDetailScreen() {
             console.error("failed to refresh playlist on focus:", err);
           });
       }
-    }, [id]),
+    }, [id, manualOfflineMode]),
   );
 
   useEffect(() => {
@@ -100,6 +107,12 @@ export default function PlaylistDetailScreen() {
 
   const onRefresh = useCallback(() => {
     if (!id) return;
+    if (manualOfflineMode) {
+      setPlaylist(getPlaylistById(id));
+      setSongs(getPlaylistSongs(id, true));
+      setRefreshing(false);
+      return;
+    }
     setRefreshing(true);
     getPlaylist(id)
       .then((fullPlaylist) => {
@@ -112,7 +125,7 @@ export default function PlaylistDetailScreen() {
       .finally(() => {
         setRefreshing(false);
       });
-  }, [id]);
+  }, [id, manualOfflineMode]);
 
   useEffect(() => {
     getStoredCredentials()
@@ -125,7 +138,7 @@ export default function PlaylistDetailScreen() {
         console.error("failed to get cover art url helper:", err),
       );
 
-    if (id) {
+    if (id && !manualOfflineMode) {
       getPlaylist(id)
         .then((fullPlaylist) => {
           setPlaylist(fullPlaylist);
@@ -138,7 +151,7 @@ export default function PlaylistDetailScreen() {
           setLoading(false);
         });
     }
-  }, [id]);
+  }, [id, manualOfflineMode]);
 
   const canEdit = Boolean(
     playlist &&

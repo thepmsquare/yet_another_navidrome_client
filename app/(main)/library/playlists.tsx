@@ -13,6 +13,7 @@ import {
 
 import { CreatePlaylistDialog } from "@/components/CreatePlaylistDialog";
 import { PlaylistRow } from "@/components/PlaylistRow";
+import { useConnectivity } from "@/contexts/ConnectivityContext";
 
 import { getCoverArtBaseUrl, getPlaylists } from "@/services/api";
 import { getAllPlaylists, searchPlaylists, upsertPlaylistsBatch } from "@/services/db";
@@ -48,7 +49,11 @@ const SORT_OPTIONS: SortOption[] = [
 export default function PlaylistsScreen() {
   const router = useRouter();
   const theme = useAppTheme();
-  const [playlists, setPlaylists] = useState<Playlist[]>(() => getAllPlaylists());
+  const { manualOfflineMode } = useConnectivity();
+  const [playlists, setPlaylists] = useState<Playlist[]>(() =>
+    manualOfflineMode ? getAllPlaylists(true) : getAllPlaylists(),
+  );
+  const prevOfflineModeRef = useRef(manualOfflineMode);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("name");
@@ -66,11 +71,24 @@ export default function PlaylistsScreen() {
         hasFocusedOnceRef.current = true;
         return;
       }
-      setPlaylists(getAllPlaylists());
-    }, []),
+      setPlaylists(manualOfflineMode ? getAllPlaylists(true) : getAllPlaylists());
+    }, [manualOfflineMode]),
   );
 
+  useEffect(() => {
+    if (prevOfflineModeRef.current === manualOfflineMode) {
+      return;
+    }
+    prevOfflineModeRef.current = manualOfflineMode;
+    setPlaylists(manualOfflineMode ? getAllPlaylists(true) : getAllPlaylists());
+  }, [manualOfflineMode]);
+
   const onRefresh = useCallback(() => {
+    if (manualOfflineMode) {
+      setPlaylists(getAllPlaylists(true));
+      setRefreshing(false);
+      return;
+    }
     setRefreshing(true);
     getPlaylists()
       .then((serverPlaylists) => {
@@ -85,7 +103,7 @@ export default function PlaylistsScreen() {
       .finally(() => {
         setRefreshing(false);
       });
-  }, []);
+  }, [manualOfflineMode]);
 
   useEffect(() => {
     getCoverArtBaseUrl()
@@ -99,7 +117,9 @@ export default function PlaylistsScreen() {
     let result = playlists;
 
     if (searchQuery.trim()) {
-      result = searchPlaylists(searchQuery, 1000);
+      result = manualOfflineMode
+        ? searchPlaylists(searchQuery, 1000, true)
+        : searchPlaylists(searchQuery, 1000);
       if (sortKey === "name" && sortOrder === "asc") {
         return result;
       }
@@ -125,7 +145,7 @@ export default function PlaylistsScreen() {
 
       return sortOrder === "asc" ? comparison : -comparison;
     });
-  }, [playlists, searchQuery, sortKey, sortOrder]);
+  }, [playlists, searchQuery, sortKey, sortOrder, manualOfflineMode]);
 
   const currentSortLabel =
     SORT_OPTIONS.find((opt) => opt.key === sortKey)?.label ?? "title";
