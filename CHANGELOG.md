@@ -1,13 +1,13 @@
 # changelog
 
-## unreleased
+## 2.49.0+101
 
 ### user release notes
 
-- add an offline mode toggle in settings and a status banner with checking spinner when offline or unreachable.
-- fail over to alternative server urls on network changes or errors, with a snackbar on switch.
-- filter home, library, and search to downloaded music in offline mode, and dim unavailable items.
-- queue favorites, ratings, and playlist additions offline, and manage them in pending actions.
+- add offline mode toggle in settings, offline status banner, and dimmed unavailable items.
+- auto-switch server urls on network drops with a snackbar, and pause/resume downloads cleanly.
+- recover mid-stream drops with retry or skip to next cached track.
+- queue favorites, ratings, and playlist additions offline in pending actions.
 
 ### internal notes
 
@@ -16,6 +16,7 @@
 - add `cachedOnly` filtering to `services/db.ts`, wire `manualOfflineMode` into home, search, library, and detail screens, and dim uncached items in `SongRow` and `AlbumCard` with tests in `__tests__/components/SongRow.offline.test.tsx`.
 - add `subscribeServerConnectionChange` in `services/connection.ts`, foreground recovery backoff, parallel probing when unreachable, and failover snackbar in `services/connectivity.ts`, plus checking spinner in `OfflineStatusBanner.tsx`.
 - add `pending_mutations` table and helpers in `services/db.ts`, `services/mutationQueue.ts` with optimistic updates and reconnect auto-flush in `services/connectivity.ts`, wire `queueable*` helpers into player and UI modals, and generalize `app/(main)/library/scrobbles.tsx` into `pending actions` with unit tests in `__tests__/services/mutationQueue.test.ts`.
+- add mid-stream interruption recovery (`streamError`, `retryCurrentStream`, `skipToNextCachedTrack`, upcoming queue URI refresh on failover) in `services/player.ts` and `app/player.tsx`, and pause/auto-resume download queue on offline drops in `services/songCache.ts`, with tests in `__tests__/services/playerResilience.test.ts`.
 
 ## 2.48.0+100
 

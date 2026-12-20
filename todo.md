@@ -42,7 +42,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
 
 ## offline & network
 
-- [ ] **offline user experience & state transitions** (`off-5`)
+- [x] **offline user experience & state transitions** (`off-5`)
   - **task:**
     - mid-stream interruption: pause gracefully with retry or skip to the next cached song.
     - visually differentiate cached vs uncached content while offline.
@@ -50,7 +50,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
     - pause in-flight downloads cleanly on connection drop and resume automatically.
     - reconnect, ping fallback urls, and flush queues without interrupting playback.
 
-- [ ] **global offline mode toggle** (`off-10`)
+- [x] **global offline mode toggle** (`off-10`)
   - **context:** v1 featured a global "offline mode" toggle in settings and in a top banner. when active, the entire application (home sections, library lists, search) filtered to show only saved offline / cached content, distinct from the transient "no internet" state.
   - **task:** add a global offline mode switch in `app/(main)/settings.tsx` and an offline indicator banner, persist state, and filter home, library screens, and search results to cached media when active.
 
@@ -80,7 +80,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
   - **context:** [`client_app_sync(true)`](./services/api.ts) triggered by `force sync` in [`app/(main)/sync.tsx`](<./app/(main)/sync.tsx>) does not currently call `Image.clearDiskCache()` or `Image.clearMemoryCache()`, so updated server artwork may stay stale.
   - **task:** clear `expo-image` disk and memory caches (and re-fetch any locally cached offline artwork) when running a force sync.
 
-- [ ] **auto fallback / failover on transport failures** (`net-1`)
+- [/] **auto fallback / failover on transport failures** (`net-1`)
   - **context:** alternate server urls are stored and pinged on connect, but runtime requests still target the active url only.
   - **task:** wrap request building so transport failures retry the next candidate url, update the active url on success, and debounce flapping. manual control is tracked as `net-2`.
 

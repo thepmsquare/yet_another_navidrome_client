@@ -13,6 +13,10 @@ import {
 } from "@/modules/download-service";
 import { getCoverArtUrl, getSongStreamUrl } from "@/services/api";
 import {
+  getConnectivityState,
+  subscribeConnectivity,
+} from "@/services/connectivity";
+import {
   clearAllCachedCoverArt,
   deleteCachedCoverArt,
   getCachedCoverArtUri,
@@ -44,7 +48,7 @@ import {
   revertActiveDownloadsToPending,
 } from "@/services/db";
 import { DownloadQueueState, SongCacheRow, SongCacheType } from "@/types";
-import { handleNetworkOrOfflineError } from "@/utils/network";
+import { handleNetworkOrOfflineError, isNetworkError } from "@/utils/network";
 
 export {
   clearAllCachedCoverArt,
@@ -249,11 +253,17 @@ export function notifySongCacheProgress(
 
 const activeControllers = new Map<string, AbortController>();
 const activeAutoControllers = new Map<string, AbortController>();
+const manuallyCancelledIds = new Set<string>();
 let isQueueAdvancing = false;
 let isWaitingForWifi = false;
+let isWaitingForConnection = false;
 
 export function isDownloadWaitingForWifi(): boolean {
   return isWaitingForWifi;
+}
+
+export function isDownloadWaitingForConnection(): boolean {
+  return isWaitingForConnection;
 }
 
 let lastNotificationUpdateTime = 0;
@@ -276,6 +286,25 @@ function syncWaitingForWifiNotification(): void {
       : `${totalRemaining} tracks waiting`;
 
   updateDownloadProgress("paused: waiting for wi-fi", text, 0, 0);
+}
+
+function syncWaitingForConnectionNotification(): void {
+  const queueState = getDownloadQueueState();
+  const totalRemaining =
+    (queueState.active ? 1 : 0) + queueState.pending.length;
+
+  if (totalRemaining === 0) {
+    isWaitingForConnection = false;
+    stopDownloadForegroundService();
+    return;
+  }
+
+  const text =
+    totalRemaining === 1
+      ? "1 track waiting"
+      : `${totalRemaining} tracks waiting`;
+
+  updateDownloadProgress("paused: waiting for connection", text, 0, 0);
 }
 
 function syncDownloadNotification(
@@ -325,6 +354,7 @@ function updateForegroundProgressThrottled(
 
 export function cancelAllDownloads(): void {
   isWaitingForWifi = false;
+  isWaitingForConnection = false;
   for (const songId of Array.from(activeControllers.keys())) {
     cancelSongCaching(songId);
   }
@@ -352,13 +382,17 @@ export function dequeuePendingSong(songId: string): void {
   const queueState = getDownloadQueueState();
   if (!queueState.active && queueState.pending.length === 0) {
     isWaitingForWifi = false;
+    isWaitingForConnection = false;
     stopDownloadForegroundService();
   } else if (isWaitingForWifi) {
     syncWaitingForWifiNotification();
+  } else if (isWaitingForConnection) {
+    syncWaitingForConnectionNotification();
   }
 }
 
 export function tryStartNextDownload(): void {
+  ensureConnectivitySubscribed();
   if (activeControllers.size > 0 || isQueueAdvancing) {
     return;
   }
@@ -369,6 +403,13 @@ export function tryStartNextDownload(): void {
     return;
   }
 
+  if (getConnectivityState().isEffectivelyOffline) {
+    isWaitingForConnection = true;
+    syncWaitingForConnectionNotification();
+    return;
+  }
+  isWaitingForConnection = false;
+
   if (getDownloadWifiOnlySetting() && !isWifiConnected()) {
     isWaitingForWifi = true;
     syncWaitingForWifiNotification();
@@ -377,6 +418,7 @@ export function tryStartNextDownload(): void {
   isWaitingForWifi = false;
 
   isQueueAdvancing = true;
+  manuallyCancelledIds.delete(nextSongId);
   markDownloadActive(nextSongId);
   notifyCacheQueueUpdated();
 
@@ -385,17 +427,33 @@ export function tryStartNextDownload(): void {
   syncDownloadNotification(nextSongId, 0);
 
   (async () => {
+    let pausedForOffline = false;
     try {
       await cacheSongManually(nextSongId);
     } catch (err) {
-      handleNetworkOrOfflineError(err);
-      // Failed or cancelled downloads are dropped from queue
+      const wasManualCancel = manuallyCancelledIds.delete(nextSongId);
+      if (
+        !wasManualCancel &&
+        (isNetworkError(err) || getConnectivityState().isEffectivelyOffline)
+      ) {
+        pausedForOffline = true;
+        revertActiveDownloadsToPending();
+        isWaitingForConnection = true;
+        syncWaitingForConnectionNotification();
+      } else {
+        handleNetworkOrOfflineError(err);
+      }
     } finally {
-      removeFromDownloadQueue(nextSongId);
-      clearAllRequestersForSong(nextSongId);
+      manuallyCancelledIds.delete(nextSongId);
+      if (!pausedForOffline) {
+        removeFromDownloadQueue(nextSongId);
+        clearAllRequestersForSong(nextSongId);
+      }
       notifyCacheQueueUpdated();
       isQueueAdvancing = false;
-      tryStartNextDownload();
+      if (!pausedForOffline && !isWaitingForWifi && !isWaitingForConnection) {
+        tryStartNextDownload();
+      }
     }
   })();
 }
@@ -417,7 +475,7 @@ export function updateDownloadWifiOnlySetting(enabled: boolean): void {
         isWaitingForWifi = true;
         if (activeControllers.size > 0) {
           for (const songId of Array.from(activeControllers.keys())) {
-            cancelSongCaching(songId);
+            cancelSongCaching(songId, { keepInQueue: true });
           }
           revertActiveDownloadsToPending();
           notifyCacheQueueUpdated();
@@ -441,7 +499,7 @@ addNetworkChangeListener((isWifi) => {
         isWaitingForWifi = true;
         if (activeControllers.size > 0) {
           for (const songId of Array.from(activeControllers.keys())) {
-            cancelSongCaching(songId);
+            cancelSongCaching(songId, { keepInQueue: true });
           }
           revertActiveDownloadsToPending();
           notifyCacheQueueUpdated();
@@ -452,7 +510,44 @@ addNetworkChangeListener((isWifi) => {
   }
 });
 
+export function pauseActiveDownloadsForOffline(): void {
+  const queueState = getDownloadQueueState();
+  if (
+    activeControllers.size === 0 &&
+    !queueState.active &&
+    queueState.pending.length === 0
+  ) {
+    return;
+  }
+  isWaitingForConnection = true;
+  if (activeControllers.size > 0) {
+    for (const songId of Array.from(activeControllers.keys())) {
+      cancelSongCaching(songId, { keepInQueue: true });
+    }
+    revertActiveDownloadsToPending();
+    notifyCacheQueueUpdated();
+  }
+  syncWaitingForConnectionNotification();
+}
+
+let isConnectivitySubscribed = false;
+
+function ensureConnectivitySubscribed(): void {
+  if (isConnectivitySubscribed) return;
+  if (typeof subscribeConnectivity !== "function") return;
+  isConnectivitySubscribed = true;
+  subscribeConnectivity((conn) => {
+    if (conn.isEffectivelyOffline) {
+      pauseActiveDownloadsForOffline();
+    } else if (isWaitingForConnection) {
+      isWaitingForConnection = false;
+      tryStartNextDownload();
+    }
+  });
+}
+
 export function resumePendingDownloadsAfterRestart(): string[] {
+  ensureConnectivitySubscribed();
   const revertedIds = revertActiveDownloadsToPending();
   const cacheDir = new Directory(Paths.document, "manual-cache");
 
@@ -474,9 +569,15 @@ export function resumePendingDownloadsAfterRestart(): string[] {
   return revertedIds;
 }
 
-export function cancelSongCaching(songId: string): boolean {
+export function cancelSongCaching(
+  songId: string,
+  options?: { keepInQueue?: boolean },
+): boolean {
   const controller = activeControllers.get(songId);
   if (controller) {
+    if (!options?.keepInQueue) {
+      manuallyCancelledIds.add(songId);
+    }
     controller.abort();
     activeControllers.delete(songId);
     notifySongCacheProgress(songId, 0);

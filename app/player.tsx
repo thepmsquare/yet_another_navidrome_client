@@ -54,9 +54,11 @@ import {
   cycleRepeatMode,
   playNext,
   playPrevious,
+  retryCurrentStream,
   seekToPosition,
   setPlaybackSpeed,
   setRatingCurrentTrack,
+  skipToNextCachedTrack,
   togglePlayback,
   toggleShuffle,
   toggleStarCurrentTrack,
@@ -1205,6 +1207,59 @@ export function PlayerContent({
           />
         </ScrollView>
       </View>
+
+      {playerState.streamError && (
+        <Surface
+          elevation={0}
+          style={{
+            marginHorizontal: spacing.md,
+            marginBottom: spacing.sm,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.xs,
+            borderRadius: 12,
+            backgroundColor: theme.colors.errorContainer,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <Text
+            variant="labelMedium"
+            numberOfLines={1}
+            style={{
+              flex: 1,
+              color: theme.colors.onErrorContainer,
+              marginRight: spacing.xs,
+            }}
+          >
+            {playerState.streamError.message}
+          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Button
+              compact
+              mode="text"
+              textColor={theme.colors.onErrorContainer}
+              onPress={() => {
+                void retryCurrentStream();
+              }}
+            >
+              retry
+            </Button>
+            {playerState.streamError.hasNextCached && (
+              <Button
+                compact
+                mode="text"
+                textColor={theme.colors.onErrorContainer}
+                onPress={() => {
+                  void skipToNextCachedTrack();
+                }}
+              >
+                skip to cached
+              </Button>
+            )}
+          </View>
+        </Surface>
+      )}
 
       {/* Song Progress and Timestamps */}
       <View style={playerStyles.progressSection}>

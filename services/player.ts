@@ -47,10 +47,16 @@ import {
   scrobbleSong,
 } from "@/services/api";
 import {
+  checkServerReachability,
+  getConnectivityState,
+  subscribeConnectivity,
+} from "@/services/connectivity";
+import {
   queueableSetRating,
   queueableStar,
   queueableUnstar,
 } from "@/services/mutationQueue";
+import { showSnackbar } from "@/services/snackbar";
 import {
   addPendingScrobble,
   clearPlayerSession,
@@ -85,7 +91,7 @@ import {
   subscribeSongCache,
 } from "@/services/songCache";
 import { Child } from "@/types";
-import { handleNetworkOrOfflineError } from "@/utils/network";
+import { handleNetworkOrOfflineError, isNetworkError } from "@/utils/network";
 
 export interface ActiveTrackInfo {
   id: string;
@@ -98,6 +104,12 @@ export interface ActiveTrackInfo {
   duration?: number | null;
   starred?: string | null;
   userRating?: number | null;
+}
+
+export interface StreamInterruptionInfo {
+  songId: string;
+  message: string;
+  hasNextCached: boolean;
 }
 
 export interface PlayerState {
@@ -113,6 +125,7 @@ export interface PlayerState {
   isPlayingFromCache: boolean;
   scrobbled: boolean;
   playbackSpeed: number;
+  streamError: StreamInterruptionInfo | null;
 }
 
 let currentQueue: Child[] = [];
@@ -121,6 +134,9 @@ let currentIndex = 0;
 let currentTrack: ActiveTrackInfo | null = null;
 let currentPlaybackSource: { songId: string; isFromCache: boolean } | null =
   null;
+let currentStreamError: StreamInterruptionInfo | null = null;
+let midStreamRecoverySongId: string | null = null;
+let lastMidStreamRecoveryAt = 0;
 let currentRepeatMode: "off" | "one" | "all" = "off";
 let currentShuffle = false;
 let currentPlaybackSpeed = 1.0;
@@ -269,7 +285,8 @@ export async function hydratePlayerSession(): Promise<void> {
       await safeNativeCall(setRepeatMode(currentRepeatMode));
       const song = currentQueue[currentIndex];
       if (song) {
-        updateCurrentTrackFromSong(song);
+        currentStreamError = null;
+  updateCurrentTrackFromSong(song);
         const cachedUri = getCachedSongPlaybackUri(song.id);
         currentPlaybackSource = {
           songId: song.id,
@@ -332,7 +349,8 @@ export async function hydratePlayerSession(): Promise<void> {
 
         const song = currentQueue[currentIndex];
         if (song) {
-          updateCurrentTrackFromSong(song);
+          currentStreamError = null;
+  updateCurrentTrackFromSong(song);
           activePlaybackTrackId = song.id;
           const cachedUri = getCachedSongPlaybackUri(song.id);
           currentPlaybackSource = {
@@ -415,7 +433,61 @@ export function getPlayerState(): PlayerState {
     isPlayingFromCache,
     scrobbled,
     playbackSpeed: currentPlaybackSpeed,
+    streamError: currentStreamError,
   };
+}
+
+function findNextCachedQueueIndex(): number {
+  if (currentQueue.length === 0) return -1;
+  for (let i = currentIndex + 1; i < currentQueue.length; i++) {
+    const song = currentQueue[i];
+    if (song && getCachedSongPlaybackUri(song.id)) {
+      return i;
+    }
+  }
+  if (currentRepeatMode === "all") {
+    for (let i = 0; i < currentIndex; i++) {
+      const song = currentQueue[i];
+      if (song && getCachedSongPlaybackUri(song.id)) {
+        return i;
+      }
+    }
+  }
+  return -1;
+}
+
+export function clearStreamError(): void {
+  if (currentStreamError !== null) {
+    currentStreamError = null;
+    notifyStateChanged();
+  }
+}
+
+export async function retryCurrentStream(): Promise<boolean> {
+  if (!currentTrack) return false;
+  if (getConnectivityState().manualOfflineMode) return false;
+
+  const reachable = await checkServerReachability({
+    force: true,
+    trigger: "manual",
+  });
+  if (!reachable || !currentTrack) {
+    return false;
+  }
+
+  currentStreamError = null;
+  notifyStateChanged();
+  await switchToRemoteStream(currentTrack.id, true);
+  return true;
+}
+
+export async function skipToNextCachedTrack(): Promise<boolean> {
+  const nextIdx = findNextCachedQueueIndex();
+  if (nextIdx === -1) return false;
+  currentStreamError = null;
+  notifyStateChanged();
+  await playTrackAtIndex(nextIdx);
+  return true;
 }
 
 export function subscribePlayerState(
@@ -428,14 +500,18 @@ export function subscribePlayerState(
   };
 }
 
-async function switchToRemoteStream(songId: string): Promise<void> {
-  if (!currentTrack || currentTrack.id !== songId) return;
+async function switchToRemoteStream(
+  songId: string,
+  forcePlay?: boolean,
+): Promise<boolean> {
+  if (!currentTrack || currentTrack.id !== songId) return false;
   const currentSong = currentQueue[currentIndex];
-  if (!currentSong || currentSong.id !== songId) return;
+  if (!currentSong || currentSong.id !== songId) return false;
 
   try {
     const savedPosition = lastPlaybackStatus.position;
-    const shouldPlay = lastPlaybackStatus.isPlaying;
+    const shouldPlay =
+      forcePlay !== undefined ? forcePlay : lastPlaybackStatus.isPlaying;
     const streamUrl = await getSongStreamUrl(songId);
     let artworkUrl: string | null = null;
     try {
@@ -459,9 +535,11 @@ async function switchToRemoteStream(songId: string): Promise<void> {
     if (savedPosition > 0) {
       await seekTo(savedPosition);
     }
+    return true;
   } catch (error) {
     console.error("failed to switch to remote stream:", error);
     handleNetworkOrOfflineError(error);
+    return false;
   }
 }
 
@@ -691,7 +769,8 @@ function ensureListenersInitialized(): void {
             }
 
             if (song) {
-              updateCurrentTrackFromSong(song);
+              currentStreamError = null;
+  updateCurrentTrackFromSong(song);
               activePlaybackTrackId = song.id;
               const cachedUri = getCachedSongPlaybackUri(song.id);
               currentPlaybackSource = {
@@ -797,7 +876,8 @@ function ensureListenersInitialized(): void {
       currentIndex = index;
       const song = currentQueue[index];
       if (song) {
-        updateCurrentTrackFromSong(song);
+        currentStreamError = null;
+  updateCurrentTrackFromSong(song);
       }
     }
 
@@ -866,11 +946,82 @@ function ensureListenersInitialized(): void {
       currentPlaybackSource.isFromCache
     ) {
       await switchToRemoteStream(currentTrack.id);
-    } else {
-      await pause().catch(() => {});
-      handleNetworkOrOfflineError(error);
+      return;
     }
+
+    if (currentTrack && isNetworkError(error)) {
+      const songId = currentTrack.id;
+      const wasPlaying = lastPlaybackStatus.isPlaying;
+      await pause().catch(() => {});
+
+      const now = Date.now();
+      const canAutoRecover =
+        !getConnectivityState().manualOfflineMode &&
+        !(
+          midStreamRecoverySongId === songId &&
+          now - lastMidStreamRecoveryAt < 10_000
+        );
+
+      if (canAutoRecover) {
+        midStreamRecoverySongId = songId;
+        lastMidStreamRecoveryAt = now;
+        const reachable = await checkServerReachability({
+          force: true,
+          trigger: "error",
+        });
+        if (reachable && currentTrack?.id === songId) {
+          const recovered = await switchToRemoteStream(songId, wasPlaying);
+          if (recovered) {
+            currentStreamError = null;
+            notifyStateChanged();
+            return;
+          }
+        }
+      }
+
+      const hasNextCached = findNextCachedQueueIndex() !== -1;
+      currentStreamError = {
+        songId,
+        message: "stream interrupted — connection lost",
+        hasNextCached,
+      };
+      notifyStateChanged();
+      showSnackbar("stream interrupted — connection lost", {
+        duration: 5000,
+        actionLabel: hasNextCached ? "skip to cached" : "retry",
+        onAction: () => {
+          void (hasNextCached ? skipToNextCachedTrack() : retryCurrentStream());
+        },
+      });
+      return;
+    }
+
+    await pause().catch(() => {});
+    handleNetworkOrOfflineError(error);
   });
+
+  if (typeof subscribeConnectivity === "function") {
+    let lastActiveUrl: string | null = getConnectivityState().activeUrl;
+    subscribeConnectivity((conn) => {
+      if (
+        !conn.isServerReachable ||
+        conn.manualOfflineMode ||
+        !conn.activeUrl ||
+        conn.activeUrl === lastActiveUrl
+      ) {
+        return;
+      }
+      lastActiveUrl = conn.activeUrl;
+      // Refresh upcoming uncached queue item URIs without interrupting active playback
+      currentQueue.forEach((song, idx) => {
+        if (idx === currentIndex) return;
+        if (getCachedSongPlaybackUri(song.id)) return;
+        getSongStreamUrl(song.id)
+          .then((streamUrl) => safeNativeCall(updatePlaylistItemUri(idx, streamUrl)))
+          .catch(() => {});
+      });
+    });
+  }
 
   addRepeatModeListener((data) => {
     currentRepeatMode = data.mode;
@@ -939,6 +1090,7 @@ export async function playTrackAtIndex(index: number): Promise<void> {
     duration: song.duration || 0,
   };
 
+  currentStreamError = null;
   updateCurrentTrackFromSong(song);
   ensureListenersInitialized();
   notifyStateChanged();
@@ -1410,6 +1562,7 @@ export async function stopPlayback(): Promise<void> {
   await stop();
   activePlaybackTrackId = null;
   currentTrack = null;
+  currentStreamError = null;
   notifyStateChanged();
 }
 
@@ -1426,6 +1579,9 @@ export async function resetPlayer(): Promise<void> {
   currentIndex = 0;
   currentTrack = null;
   currentPlaybackSource = null;
+  currentStreamError = null;
+  midStreamRecoverySongId = null;
+  lastMidStreamRecoveryAt = 0;
   currentRepeatMode = "off";
   currentShuffle = false;
   resetTrackScrobbleState(null, null);
