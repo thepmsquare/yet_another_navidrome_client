@@ -57,8 +57,21 @@ jest.mock("@/services/api", () => ({
 
 jest.mock("@/services/db", () => ({
   getPendingScrobbles: jest.fn(),
+  getPendingMutations: jest.fn(() => []),
   getSongsByIds: jest.fn(),
   getSongById: jest.fn(),
+  getAlbumById: jest.fn(),
+  getArtistById: jest.fn(),
+  getPlaylistById: jest.fn(),
+}));
+
+jest.mock("@/services/mutationQueue", () => ({
+  subscribeMutationQueue: jest.fn(() => () => {}),
+  isMutationSyncInProgress: jest.fn(() => false),
+  syncPendingMutations: jest.fn().mockResolvedValue({ synced: 0, failed: 0 }),
+  syncSinglePendingMutation: jest.fn().mockResolvedValue(true),
+  deletePendingMutation: jest.fn(),
+  clearAllPendingMutations: jest.fn(),
 }));
 
 jest.mock("@/services/scrobbleQueue", () => ({
@@ -125,8 +138,8 @@ describe("PendingScrobblesScreen", () => {
 
     const root = tree!.root;
     const texts = root.findAllByType("Text" as any).map((n) => n.props.children);
-    expect(texts).toContain("no pending scrobbles");
-    expect(texts).toContain("all plays have been synced to the server");
+    expect(texts).toContain("no pending actions");
+    expect(texts).toContain("all offline actions have been synced to the server");
   });
 
   it("renders pending scrobbles list with attempts and metadata", async () => {
@@ -140,7 +153,7 @@ describe("PendingScrobblesScreen", () => {
 
     const root = tree!.root;
     const texts = root.findAllByType("Text" as any).map((n) => n.props.children);
-    expect(texts).toContain("2 pending scrobbles");
+    expect(texts).toContain("2 pending actions");
     expect(texts).toContain("pending");
     expect(texts).toContain("failed (2 attempts)");
   });
@@ -167,7 +180,7 @@ describe("PendingScrobblesScreen", () => {
     });
 
     expect(syncPendingScrobbles).toHaveBeenCalledTimes(1);
-    expect(snackbarSpy).toHaveBeenCalledWith("synced 1 scrobbles");
+    expect(snackbarSpy).toHaveBeenCalledWith("synced 1 actions");
     snackbarSpy.mockRestore();
   });
 
@@ -192,7 +205,7 @@ describe("PendingScrobblesScreen", () => {
 
     const dialog = root.findByType(ConfirmDialog);
     expect(dialog.props.visible).toBe(true);
-    expect(dialog.props.title).toBe("delete scrobble");
+    expect(dialog.props.title).toBe("delete action");
     expect(dialog.props.message).toContain("are you sure");
 
     act(() => {

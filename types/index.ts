@@ -3,6 +3,7 @@ export * from "./auth";
 export * from "./backup";
 export * from "./cache";
 export * from "./lyrics";
+export * from "./mutations";
 export * from "./scrobble";
 export * from "./theme";
 

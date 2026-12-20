@@ -1074,7 +1074,7 @@ export default function SettingsScreen() {
             onPress={() => router.push("/library/scrobbles")}
             style={{ marginTop: 4 }}
           >
-            view pending scrobbles
+            view pending actions
           </Button>
         </Surface>
 

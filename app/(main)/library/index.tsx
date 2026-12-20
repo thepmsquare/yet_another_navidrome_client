@@ -124,7 +124,7 @@ export default function LibraryHomeScreen() {
             disabled={loadingRoute !== null}
             onPress={() => handleNavigate("/library/scrobbles")}
           >
-            pending scrobbles
+            pending actions
           </Button>
         </Surface>
       </ScrollView>

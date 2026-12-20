@@ -12,14 +12,13 @@ import {
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { star, unstar } from "@/services/api";
 import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import {
   getAlbumByName,
   getArtistByName,
   getSongById,
-  updateSongStarred,
 } from "@/services/db";
+import { queueableStar, queueableUnstar } from "@/services/mutationQueue";
 import {
   addToQueue,
   playNext,
@@ -166,16 +165,13 @@ export function SongContextMenuModal({
     setOverrideStarred(nextVal);
     const newStarredDate = nextVal ? new Date().toISOString() : null;
     updateTrackStarredState(song.id, newStarredDate);
-    try {
-      updateSongStarred(song.id, newStarredDate);
-    } catch {}
     onDismiss();
     onStarredChange?.(nextVal);
     try {
       if (nextVal) {
-        await star(song.id);
+        await queueableStar(song.id);
       } else {
-        await unstar(song.id);
+        await queueableUnstar(song.id);
       }
     } catch (err) {
       console.error("failed to toggle star from context menu:", err);

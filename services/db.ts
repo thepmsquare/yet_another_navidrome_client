@@ -16,6 +16,9 @@ import {
   LyricsCacheStatus,
   LyricsMode,
   LyricsSource,
+  MutationPayload,
+  MutationType,
+  PendingMutation,
 } from "@/types";
 import {
   DB_NAME,
@@ -211,6 +214,16 @@ function createInitialSchema(db: SQLite.SQLiteDatabase): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_pending_scrobbles_created ON pending_scrobbles(created_at);
+
+    CREATE TABLE IF NOT EXISTS pending_mutations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_pending_mutations_created ON pending_mutations(created_at);
 
     CREATE TABLE IF NOT EXISTS download_queue (
       songId TEXT PRIMARY KEY,
@@ -752,6 +765,7 @@ export function clearDatabase(): void {
     DELETE FROM song_cache;
     DELETE FROM player_session;
     DELETE FROM pending_scrobbles;
+    DELETE FROM pending_mutations;
     DELETE FROM download_queue;
     DELETE FROM download_queue_requesters;
     DELETE FROM lyrics_cache;
@@ -1075,6 +1089,14 @@ export function updateArtistStarred(
 ): void {
   const db = getDb();
   db.runSync("UPDATE artists SET starred = ? WHERE id = ?", [starred, artistId]);
+}
+
+export function updateAlbumStarred(
+  albumId: string,
+  starred: string | null,
+): void {
+  const db = getDb();
+  db.runSync("UPDATE albums SET starred = ? WHERE id = ?", [starred, albumId]);
 }
 
 export function getArtistByName(name: string): ArtistID3 | null {
@@ -2168,6 +2190,101 @@ export function getPendingScrobblesCount(): number {
 export function clearPendingScrobbles(): void {
   const db = getDb();
   db.runSync("DELETE FROM pending_scrobbles");
+}
+
+export function addPendingMutation(
+  type: MutationType,
+  payload: MutationPayload,
+  createdAt: number = Date.now(),
+): void {
+  const db = getDb();
+  db.runSync(
+    "INSERT INTO pending_mutations (type, payload_json, attempts, created_at) VALUES (?, ?, ?, ?)",
+    [type, JSON.stringify(payload), 0, createdAt],
+  );
+}
+
+export function getPendingMutations(): PendingMutation[] {
+  const db = getDb();
+  const rows = db.getAllSync<{
+    id: number;
+    type: MutationType;
+    payload_json: string;
+    attempts: number;
+    created_at: number;
+  }>(
+    "SELECT id, type, payload_json, attempts, created_at FROM pending_mutations ORDER BY created_at ASC, id ASC",
+  );
+
+  return rows.map((r) => {
+    let payload: MutationPayload = {};
+    try {
+      payload = JSON.parse(r.payload_json) as MutationPayload;
+    } catch {
+      payload = {};
+    }
+    return {
+      id: r.id,
+      type: r.type,
+      payload,
+      attempts: r.attempts,
+      createdAt: r.created_at,
+    };
+  });
+}
+
+export function removePendingMutation(id: number): void {
+  const db = getDb();
+  db.runSync("DELETE FROM pending_mutations WHERE id = ?", [id]);
+}
+
+export function incrementPendingMutationAttempts(id: number): void {
+  const db = getDb();
+  db.runSync(
+    "UPDATE pending_mutations SET attempts = attempts + 1 WHERE id = ?",
+    [id],
+  );
+}
+
+export function getPendingMutationsCount(): number {
+  const db = getDb();
+  const row = db.getFirstSync<{ count: number }>(
+    "SELECT COUNT(*) as count FROM pending_mutations",
+  );
+  return row?.count ?? 0;
+}
+
+export function clearPendingMutations(): void {
+  const db = getDb();
+  db.runSync("DELETE FROM pending_mutations");
+}
+
+export function appendSongToPlaylistLocal(
+  playlistId: string,
+  songId: string,
+): void {
+  const db = getDb();
+  db.withTransactionSync(() => {
+    const existing = db.getFirstSync<{ songId: string }>(
+      "SELECT songId FROM playlist_songs WHERE playlistId = ? AND songId = ? LIMIT 1",
+      [playlistId, songId],
+    );
+    if (existing) return;
+
+    const maxPosRow = db.getFirstSync<{ maxPos: number | null }>(
+      "SELECT MAX(position) AS maxPos FROM playlist_songs WHERE playlistId = ?",
+      [playlistId],
+    );
+    const nextPos = (maxPosRow?.maxPos ?? -1) + 1;
+    db.runSync(
+      "INSERT INTO playlist_songs (playlistId, position, songId) VALUES (?, ?, ?)",
+      [playlistId, nextPos, songId],
+    );
+    db.runSync(
+      "UPDATE playlists SET songCount = COALESCE(songCount, 0) + 1 WHERE id = ?",
+      [playlistId],
+    );
+  });
 }
 
 export function enqueuePendingDownload(songId: string): void {

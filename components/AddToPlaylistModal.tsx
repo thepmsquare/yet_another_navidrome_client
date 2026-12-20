@@ -12,11 +12,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CreatePlaylistDialog } from "@/components/CreatePlaylistDialog";
-import { addSongToPlaylists, getStoredCredentials } from "@/services/api";
+import { getStoredCredentials } from "@/services/api";
 import {
   getAllPlaylists,
   getPlaylistIdsContainingSong,
 } from "@/services/db";
+import { queueableAddSongToPlaylists } from "@/services/mutationQueue";
 import { showSnackbar } from "@/services/snackbar";
 import { Child, Playlist, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
@@ -30,12 +31,13 @@ export interface AddToPlaylistModalProps {
 }
 
 function dispatchAddToPlaylists(songId: string, targetIds: string[]): void {
-  addSongToPlaylists(songId, targetIds)
+  queueableAddSongToPlaylists(songId, targetIds)
     .then((result) => {
       if (result.failed.length === 0) {
         if (result.succeeded.length > 0) {
+          const suffix = result.queued ? " (queued)" : "";
           showSnackbar(
-            `added to ${result.succeeded.length} ${result.succeeded.length === 1 ? "playlist" : "playlists"}`,
+            `added to ${result.succeeded.length} ${result.succeeded.length === 1 ? "playlist" : "playlists"}${suffix}`,
           );
         }
         return;

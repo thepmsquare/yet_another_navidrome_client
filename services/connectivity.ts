@@ -14,8 +14,12 @@ import {
 } from "@/services/connection";
 import {
   getManualOfflineModeSetting,
+  getPendingMutationsCount,
+  getPendingScrobblesCount,
   setManualOfflineModeSetting,
 } from "@/services/db";
+import { syncPendingMutations } from "@/services/mutationQueue";
+import { syncPendingScrobbles } from "@/services/scrobbleQueue";
 import { showSnackbar } from "@/services/snackbar";
 
 export type ConnectivityCheckTrigger =
@@ -97,6 +101,30 @@ function scheduleRecoveryIfNeeded(): void {
     recoveryTimer = null;
     void checkServerReachability({ force: true, trigger: "recovery" });
   }, delayMs);
+}
+
+function flushOfflineQueuesIfNeeded(): void {
+  if (state.manualOfflineMode || !state.isServerReachable) {
+    return;
+  }
+  try {
+    if (getPendingScrobblesCount() > 0) {
+      void syncPendingScrobbles().catch((err) => {
+        console.error("failed to auto-sync pending scrobbles:", err);
+      });
+    }
+  } catch {
+    // ignore if db is unavailable
+  }
+  try {
+    if (getPendingMutationsCount() > 0) {
+      void syncPendingMutations().catch((err) => {
+        console.error("failed to auto-sync pending mutations:", err);
+      });
+    }
+  } catch {
+    // ignore if db is unavailable
+  }
 }
 
 async function switchActiveUrlInternal(
@@ -247,6 +275,7 @@ export async function checkServerReachability(options?: {
             activeUrl: fastest.candidate.url,
             lastCheckedAt: Date.now(),
           });
+          flushOfflineQueuesIfNeeded();
           return true;
         } catch {
           updateState({
@@ -268,6 +297,7 @@ export async function checkServerReachability(options?: {
             activeUrl: currentActiveUrl,
             lastCheckedAt: Date.now(),
           });
+          flushOfflineQueuesIfNeeded();
           return true;
         } catch {
           // Fall through to alternative URLs if available.
@@ -288,6 +318,7 @@ export async function checkServerReachability(options?: {
             activeUrl: fastest.candidate.url,
             lastCheckedAt: Date.now(),
           });
+          flushOfflineQueuesIfNeeded();
           return true;
         } catch {
           // All candidates failed.
@@ -338,6 +369,7 @@ export function reportServerSuccess(): void {
       isServerReachable: true,
       lastCheckedAt: Date.now(),
     });
+    flushOfflineQueuesIfNeeded();
   }
 }
 

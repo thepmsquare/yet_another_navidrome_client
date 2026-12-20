@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -23,10 +24,22 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { getCoverArtBaseUrl } from "@/services/api";
 import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
 import {
+  getAlbumById,
+  getArtistById,
+  getPendingMutations,
   getPendingScrobbles,
+  getPlaylistById,
   getSongById,
   getSongsByIds,
 } from "@/services/db";
+import {
+  clearAllPendingMutations,
+  deletePendingMutation,
+  isMutationSyncInProgress,
+  subscribeMutationQueue,
+  syncPendingMutations,
+  syncSinglePendingMutation,
+} from "@/services/mutationQueue";
 import {
   clearAllPendingScrobbles,
   deletePendingScrobble,
@@ -36,7 +49,15 @@ import {
   syncSinglePendingScrobble,
 } from "@/services/scrobbleQueue";
 import { songsStyles } from "@/stylesheets";
-import { Child, PendingScrobble, useAppTheme } from "@/types";
+import {
+  type AddToPlaylistMutationPayload,
+  type Child,
+  type PendingMutation,
+  type PendingScrobble,
+  type SetRatingMutationPayload,
+  type StarMutationPayload,
+  useAppTheme,
+} from "@/types";
 import { showSnackbar } from "@/services/snackbar";
 import { handleNetworkOrOfflineError } from "@/utils/network";
 
@@ -63,6 +84,157 @@ function formatTimestamp(timestamp: number): string {
     .toLowerCase();
 }
 
+type ActionFilter = "all" | "scrobbles" | "favorites" | "ratings" | "playlists";
+
+const FILTER_OPTIONS: { label: string; value: ActionFilter }[] = [
+  { label: "all", value: "all" },
+  { label: "scrobbles", value: "scrobbles" },
+  { label: "favorites", value: "favorites" },
+  { label: "ratings", value: "ratings" },
+  { label: "playlists", value: "playlists" },
+];
+
+type QueueEntry =
+  | {
+      kind: "scrobble";
+      key: string;
+      createdAt: number;
+      attempts: number;
+      scrobble: PendingScrobble;
+    }
+  | {
+      kind: "mutation";
+      key: string;
+      createdAt: number;
+      attempts: number;
+      mutation: PendingMutation;
+    };
+
+function safeGetPendingMutations(): PendingMutation[] {
+  try {
+    return typeof getPendingMutations === "function" ? getPendingMutations() : [];
+  } catch {
+    return [];
+  }
+}
+
+function getFirstId(raw?: string | string[]): string | null {
+  if (!raw) return null;
+  return Array.isArray(raw) ? (raw[0] ?? null) : raw;
+}
+
+function describeMutation(
+  mutation: PendingMutation,
+  songMap: Map<string, Child>,
+): {
+  title: string;
+  subtitle: string;
+  actionLabel: string;
+  icon: string;
+  coverArt?: string | null;
+} {
+  if (mutation.type === "star" || mutation.type === "unstar") {
+    const payload = mutation.payload as StarMutationPayload;
+    const isStar = mutation.type === "star";
+    const actionLabel = isStar ? "star" : "unstar";
+    const icon = isStar ? "heart" : "heart-outline";
+
+    const songId = getFirstId(payload.id);
+    if (songId) {
+      const song = songMap.get(songId);
+      return {
+        title: song?.title || songId,
+        subtitle: song?.artist ?? "",
+        actionLabel,
+        icon,
+        coverArt: song?.coverArt,
+      };
+    }
+
+    const albumId = getFirstId(payload.albumId);
+    if (albumId) {
+      let albumName = albumId;
+      let coverArt: string | null | undefined;
+      try {
+        const album = typeof getAlbumById === "function" ? getAlbumById(albumId) : null;
+        if (album) {
+          albumName = album.name;
+          coverArt = album.coverArt;
+        }
+      } catch {
+        // ignore
+      }
+      return {
+        title: albumName,
+        subtitle: "album",
+        actionLabel,
+        icon,
+        coverArt,
+      };
+    }
+
+    const artistId = getFirstId(payload.artistId);
+    if (artistId) {
+      let artistName = artistId;
+      let coverArt: string | null | undefined;
+      try {
+        const artist = typeof getArtistById === "function" ? getArtistById(artistId) : null;
+        if (artist) {
+          artistName = artist.name;
+          coverArt = artist.coverArt;
+        }
+      } catch {
+        // ignore
+      }
+      return {
+        title: artistName,
+        subtitle: "artist",
+        actionLabel,
+        icon,
+        coverArt,
+      };
+    }
+
+    return {
+      title: "favorite",
+      subtitle: "",
+      actionLabel,
+      icon,
+    };
+  }
+
+  if (mutation.type === "setRating") {
+    const payload = mutation.payload as SetRatingMutationPayload;
+    const song = songMap.get(payload.id);
+    return {
+      title: song?.title || payload.id,
+      subtitle: song?.artist ?? "",
+      actionLabel: payload.rating === 0 ? "clear rating" : `rate ${payload.rating}★`,
+      icon: "star",
+      coverArt: song?.coverArt,
+    };
+  }
+
+  const payload = mutation.payload as AddToPlaylistMutationPayload;
+  const song = songMap.get(payload.songId);
+  const playlistNames: string[] = [];
+  for (const pid of payload.playlistIds ?? []) {
+    try {
+      const pl = typeof getPlaylistById === "function" ? getPlaylistById(pid) : null;
+      playlistNames.push(pl?.name || pid);
+    } catch {
+      playlistNames.push(pid);
+    }
+  }
+  return {
+    title: song?.title || payload.songId,
+    subtitle: playlistNames.length > 0 ? `to: ${playlistNames.join(", ")}` : "",
+    actionLabel: "add to playlist",
+    icon: "playlist-plus",
+    coverArt: song?.coverArt,
+  };
+}
+
 export default function PendingScrobblesScreen() {
   const router = useRouter();
   const theme = useAppTheme();
@@ -74,17 +246,36 @@ export default function PendingScrobblesScreen() {
       return [];
     }
   });
+  const [mutations, setMutations] = useState<PendingMutation[]>(() =>
+    safeGetPendingMutations(),
+  );
+  const [activeFilter, setActiveFilter] = useState<ActionFilter>("all");
 
-  const [isSyncing, setIsSyncing] = useState<boolean>(() =>
-    isScrobbleSyncInProgress(),
+  const [isSyncing, setIsSyncing] = useState<boolean>(
+    () =>
+      isScrobbleSyncInProgress() ||
+      (typeof isMutationSyncInProgress === "function" &&
+        isMutationSyncInProgress()),
   );
   const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [syncingItemId, setSyncingItemId] = useState<number | null>(null);
+  const [syncingItemKey, setSyncingItemKey] = useState<string | null>(null);
 
   const [songMap, setSongMap] = useState<Map<string, Child>>(() => {
     try {
       const items = getPendingScrobbles();
-      const ids = Array.from(new Set(items.map((i) => i.songId)));
+      const muts = safeGetPendingMutations();
+      const idSet = new Set<string>(items.map((i) => i.songId));
+      for (const m of muts) {
+        if (m.type === "star" || m.type === "unstar") {
+          const sid = getFirstId((m.payload as StarMutationPayload).id);
+          if (sid) idSet.add(sid);
+        } else if (m.type === "setRating") {
+          idSet.add((m.payload as SetRatingMutationPayload).id);
+        } else if (m.type === "addToPlaylist") {
+          idSet.add((m.payload as AddToPlaylistMutationPayload).songId);
+        }
+      }
+      const ids = Array.from(idSet);
       if (ids.length === 0) return new Map();
       const songs = getSongsByIds(ids);
       const map = new Map<string, Child>();
@@ -110,10 +301,27 @@ export default function PendingScrobblesScreen() {
   const reloadData = useCallback(() => {
     try {
       const items = getPendingScrobbles();
+      const muts = safeGetPendingMutations();
       setScrobbles(items);
-      setIsSyncing(isScrobbleSyncInProgress());
+      setMutations(muts);
+      setIsSyncing(
+        isScrobbleSyncInProgress() ||
+          (typeof isMutationSyncInProgress === "function" &&
+            isMutationSyncInProgress()),
+      );
 
-      const ids = Array.from(new Set(items.map((i) => i.songId)));
+      const idSet = new Set<string>(items.map((i) => i.songId));
+      for (const m of muts) {
+        if (m.type === "star" || m.type === "unstar") {
+          const sid = getFirstId((m.payload as StarMutationPayload).id);
+          if (sid) idSet.add(sid);
+        } else if (m.type === "setRating") {
+          idSet.add((m.payload as SetRatingMutationPayload).id);
+        } else if (m.type === "addToPlaylist") {
+          idSet.add((m.payload as AddToPlaylistMutationPayload).songId);
+        }
+      }
+      const ids = Array.from(idSet);
       if (ids.length === 0) {
         setSongMap(new Map());
         return;
@@ -132,7 +340,7 @@ export default function PendingScrobblesScreen() {
       }
       setSongMap(map);
     } catch (err) {
-      console.error("failed to reload pending scrobbles:", err);
+      console.error("failed to reload pending actions:", err);
     }
   }, []);
 
@@ -151,25 +359,39 @@ export default function PendingScrobblesScreen() {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = subscribeScrobbleQueue(() => {
+    const unsubscribeScrobble = subscribeScrobbleQueue(() => {
       reloadData();
     });
-    return unsubscribe;
+    const unsubscribeMutation =
+      typeof subscribeMutationQueue === "function"
+        ? subscribeMutationQueue(() => {
+            reloadData();
+          })
+        : () => {};
+    return () => {
+      unsubscribeScrobble();
+      unsubscribeMutation();
+    };
   }, [reloadData]);
 
   const handleSyncAll = async () => {
     if (isSyncing) return;
     setIsSyncing(true);
     try {
-      const result = await syncPendingScrobbles();
-      if (result.synced === 0 && result.failed > 0) {
+      const scrobbleRes = await syncPendingScrobbles();
+      const mutationRes =
+        typeof syncPendingMutations === "function"
+          ? await syncPendingMutations()
+          : { synced: 0, failed: 0 };
+      const totalSynced = scrobbleRes.synced + mutationRes.synced;
+      const totalFailed = scrobbleRes.failed + mutationRes.failed;
+
+      if (totalSynced === 0 && totalFailed > 0) {
         handleNetworkOrOfflineError("unable to connect to server");
-      } else if (result.failed > 0) {
-        showSnackbar(
-          `synced ${result.synced} scrobbles, ${result.failed} failed`,
-        );
-      } else if (result.synced > 0) {
-        showSnackbar(`synced ${result.synced} scrobbles`);
+      } else if (totalFailed > 0) {
+        showSnackbar(`synced ${totalSynced} actions, ${totalFailed} failed`);
+      } else if (totalSynced > 0) {
+        showSnackbar(`synced ${totalSynced} actions`);
       }
     } catch (e) {
       handleNetworkOrOfflineError(e);
@@ -188,18 +410,21 @@ export default function PendingScrobblesScreen() {
     }
   };
 
-  const handleSyncSingle = async (item: PendingScrobble) => {
-    if (isSyncing || syncingItemId !== null) return;
-    setSyncingItemId(item.id);
+  const handleSyncSingle = async (entry: QueueEntry) => {
+    if (isSyncing || syncingItemKey !== null) return;
+    setSyncingItemKey(entry.key);
     try {
-      const success = await syncSinglePendingScrobble(item.id);
+      const success =
+        entry.kind === "scrobble"
+          ? await syncSinglePendingScrobble(entry.scrobble.id)
+          : await syncSinglePendingMutation(entry.mutation.id);
       if (!success) {
         handleNetworkOrOfflineError("unable to connect to server");
       }
     } catch (e) {
       handleNetworkOrOfflineError(e);
     } finally {
-      setSyncingItemId(null);
+      setSyncingItemKey(null);
       reloadData();
     }
   };
@@ -211,14 +436,18 @@ export default function PendingScrobblesScreen() {
     onConfirm: () => void;
   } | null>(null);
 
-  const handleDeleteItem = (item: PendingScrobble) => {
+  const handleDeleteItem = (entry: QueueEntry) => {
     setConfirmDialog({
-      title: "delete scrobble",
+      title: "delete action",
       message:
-        "are you sure you want to remove this pending scrobble from the queue?",
+        "are you sure you want to remove this pending action from the queue?",
       confirmLabel: "delete",
       onConfirm: () => {
-        deletePendingScrobble(item.id);
+        if (entry.kind === "scrobble") {
+          deletePendingScrobble(entry.scrobble.id);
+        } else {
+          deletePendingMutation(entry.mutation.id);
+        }
       },
     });
   };
@@ -226,79 +455,135 @@ export default function PendingScrobblesScreen() {
   const handleClearAll = () => {
     setConfirmDialog({
       title: "clear all",
-      message: "are you sure you want to clear all pending scrobbles?",
+      message: "are you sure you want to clear all pending actions?",
       confirmLabel: "clear",
       onConfirm: () => {
         clearAllPendingScrobbles();
+        if (typeof clearAllPendingMutations === "function") {
+          clearAllPendingMutations();
+        }
       },
     });
   };
+
+  const allEntries: QueueEntry[] = [
+    ...scrobbles.map((scrobble) => ({
+      kind: "scrobble" as const,
+      key: `scrobble-${scrobble.id}`,
+      createdAt: scrobble.createdAt,
+      attempts: scrobble.attempts,
+      scrobble,
+    })),
+    ...mutations.map((mutation) => ({
+      kind: "mutation" as const,
+      key: `mutation-${mutation.id}`,
+      createdAt: mutation.createdAt,
+      attempts: mutation.attempts,
+      mutation,
+    })),
+  ].sort((a, b) => a.createdAt - b.createdAt);
+
+  const filteredEntries = allEntries.filter((entry) => {
+    if (activeFilter === "all") return true;
+    if (activeFilter === "scrobbles") return entry.kind === "scrobble";
+    if (entry.kind !== "mutation") return false;
+    if (activeFilter === "favorites") {
+      return entry.mutation.type === "star" || entry.mutation.type === "unstar";
+    }
+    if (activeFilter === "ratings") {
+      return entry.mutation.type === "setRating";
+    }
+    if (activeFilter === "playlists") {
+      return entry.mutation.type === "addToPlaylist";
+    }
+    return true;
+  });
 
   return (
     <Surface style={styles.container}>
       <Appbar.Header style={{ backgroundColor: theme.colors.surface }}>
         <Appbar.BackAction onPress={() => router.back()} />
-        <Appbar.Content title="pending scrobbles" />
-        {scrobbles.length > 0 && (
+        <Appbar.Content title="pending actions" />
+        {allEntries.length > 0 && (
           <>
             <Appbar.Action
               icon="sync"
               disabled={isSyncing}
               onPress={handleSyncAll}
-              accessibilityLabel="sync all pending scrobbles"
+              accessibilityLabel="sync all pending actions"
             />
             <Appbar.Action
               icon="delete-sweep"
               disabled={isSyncing}
               onPress={handleClearAll}
-              accessibilityLabel="clear all pending scrobbles"
+              accessibilityLabel="clear all pending actions"
             />
           </>
         )}
       </Appbar.Header>
 
-      {scrobbles.length > 0 && (
-        <Surface
-          elevation={0}
-          style={[
-            styles.statusBar,
-            { backgroundColor: theme.colors.surfaceContainerHighest },
-          ]}
-        >
-          <View style={styles.statusInfo}>
-            <Text variant="titleSmall">
-              {scrobbles.length === 1
-                ? "1 pending scrobble"
-                : `${scrobbles.length} pending scrobbles`}
-            </Text>
-            <Text
-              variant="bodySmall"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {isSyncing
-                ? "syncing with server..."
-                : "queued offline plays waiting to sync"}
-            </Text>
-          </View>
-          <Button
-            mode="contained-tonal"
-            icon="sync"
-            loading={isSyncing}
-            disabled={isSyncing}
-            onPress={handleSyncAll}
-            compact
+      {allEntries.length > 0 && (
+        <>
+          <Surface
+            elevation={0}
+            style={[
+              styles.statusBar,
+              { backgroundColor: theme.colors.surfaceContainerHighest },
+            ]}
           >
-            sync now
-          </Button>
-        </Surface>
+            <View style={styles.statusInfo}>
+              <Text variant="titleSmall">
+                {allEntries.length === 1
+                  ? "1 pending action"
+                  : `${allEntries.length} pending actions`}
+              </Text>
+              <Text
+                variant="bodySmall"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                {isSyncing
+                  ? "syncing with server..."
+                  : "queued offline actions waiting to sync"}
+              </Text>
+            </View>
+            <Button
+              mode="contained-tonal"
+              icon="sync"
+              loading={isSyncing}
+              disabled={isSyncing}
+              onPress={handleSyncAll}
+              compact
+            >
+              sync now
+            </Button>
+          </Surface>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+            style={styles.filterContainer}
+          >
+            {FILTER_OPTIONS.map((opt) => (
+              <Chip
+                key={opt.value}
+                selected={activeFilter === opt.value}
+                onPress={() => setActiveFilter(opt.value)}
+                compact
+              >
+                {opt.label}
+              </Chip>
+            ))}
+          </ScrollView>
+        </>
       )}
 
       <FlatList
-        data={scrobbles}
-        keyExtractor={(item) => String(item.id)}
+        data={filteredEntries}
+        keyExtractor={(item) => item.key}
         contentContainerStyle={[
           songsStyles.listContent,
-          scrobbles.length === 0 && styles.emptyListContent,
+          filteredEntries.length === 0 && styles.emptyListContent,
         ]}
         refreshControl={
           <RefreshControl
@@ -321,7 +606,7 @@ export default function PendingScrobblesScreen() {
               variant="titleMedium"
               style={[styles.emptyTitle, { color: theme.colors.onSurface }]}
             >
-              no pending scrobbles
+              no pending actions
             </Text>
             <Text
               variant="bodyMedium"
@@ -330,23 +615,40 @@ export default function PendingScrobblesScreen() {
                 { color: theme.colors.onSurfaceVariant },
               ]}
             >
-              all plays have been synced to the server
+              all offline actions have been synced to the server
             </Text>
           </View>
         }
         renderItem={({ item }) => {
-          const song = songMap.get(item.songId);
-          const title = song?.title || item.songId;
-          const artUrl =
-            song?.coverArt && getArtUrl ? getArtUrl(song.coverArt) : null;
-          const artist = song?.artist ?? song?.displayAlbumArtist;
-          const album = song?.album;
-          const subtitleParts: string[] = [];
-          if (artist) subtitleParts.push(artist);
-          if (album) subtitleParts.push(album);
-          const subtitle = subtitleParts.join(" • ");
+          const isItemSyncing = syncingItemKey === item.key;
 
-          const isItemSyncing = syncingItemId === item.id;
+          let title = "";
+          let subtitle = "";
+          let timeLabel = "";
+          let fallbackIcon = "music";
+          let coverArt: string | null | undefined = null;
+
+          if (item.kind === "scrobble") {
+            const song = songMap.get(item.scrobble.songId);
+            title = song?.title || item.scrobble.songId;
+            const artist = song?.artist ?? song?.displayAlbumArtist;
+            const album = song?.album;
+            const subtitleParts: string[] = [];
+            if (artist) subtitleParts.push(artist);
+            if (album) subtitleParts.push(album);
+            subtitle = subtitleParts.join(" • ");
+            timeLabel = `played: ${formatTimestamp(item.scrobble.timestamp)}`;
+            coverArt = song?.coverArt;
+          } else {
+            const desc = describeMutation(item.mutation, songMap);
+            title = desc.title;
+            subtitle = desc.subtitle;
+            fallbackIcon = desc.icon;
+            coverArt = desc.coverArt;
+            timeLabel = `${desc.actionLabel} • ${formatTimestamp(item.createdAt)}`;
+          }
+
+          const artUrl = coverArt && getArtUrl ? getArtUrl(coverArt) : null;
 
           return (
             <Surface
@@ -375,7 +677,7 @@ export default function PendingScrobblesScreen() {
                         variant="labelSmall"
                         style={{ color: theme.colors.outline }}
                       >
-                        {`played: ${formatTimestamp(item.timestamp)}`}
+                        {timeLabel}
                       </Text>
                       {item.attempts > 0 ? (
                         <Chip
@@ -424,7 +726,7 @@ export default function PendingScrobblesScreen() {
                     <Image
                       source={{
                         uri: artUrl,
-                        cacheKey: getCoverArtCacheKey(song?.coverArt, ARTWORK_SIZE_THUMBNAIL) ?? undefined,
+                        cacheKey: getCoverArtCacheKey(coverArt, ARTWORK_SIZE_THUMBNAIL) ?? undefined,
                       }}
                       style={songsStyles.artwork}
                       contentFit="cover"
@@ -435,7 +737,7 @@ export default function PendingScrobblesScreen() {
                     <Avatar.Icon
                       {...props}
                       size={48}
-                      icon="music"
+                      icon={fallbackIcon}
                       style={styles.avatarIcon}
                     />
                   )
@@ -454,7 +756,7 @@ export default function PendingScrobblesScreen() {
                         size={20}
                         disabled={isSyncing}
                         onPress={() => handleSyncSingle(item)}
-                        accessibilityLabel="sync scrobble now"
+                        accessibilityLabel="sync action now"
                       />
                     )}
                     <IconButton
@@ -507,6 +809,15 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 8,
     gap: 2,
+  },
+  filterContainer: {
+    flexGrow: 0,
+  },
+  filterRow: {
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 8,
   },
   itemCard: {
     marginHorizontal: 16,

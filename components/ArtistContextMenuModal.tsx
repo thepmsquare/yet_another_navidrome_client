@@ -12,12 +12,9 @@ import {
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { star, unstar } from "@/services/api";
 import { ARTWORK_SIZE_THUMBNAIL, getCoverArtCacheKey } from "@/services/coverArtCache";
-import {
-  getSongsByArtistId,
-  updateArtistStarred,
-} from "@/services/db";
+import { getSongsByArtistId } from "@/services/db";
+import { queueableStar, queueableUnstar } from "@/services/mutationQueue";
 import { addToQueue, playPlaylist } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
 import { ArtistID3, useAppTheme } from "@/types";
@@ -116,15 +113,17 @@ export function ArtistContextMenuModal({
     setOverrideStarred(nextStarred);
 
     try {
-      if (nextStarred) {
-        await star({ artistId: artist.id });
-        updateArtistStarred(artist.id, new Date().toISOString());
-      } else {
-        await unstar({ artistId: artist.id });
-        updateArtistStarred(artist.id, null);
-      }
+      const res = nextStarred
+        ? await queueableStar({ artistId: artist.id })
+        : await queueableUnstar({ artistId: artist.id });
       onStarredChange?.(nextStarred);
-      showSnackbar(nextStarred ? "added to favorites" : "removed from favorites");
+      if (res.queued) {
+        showSnackbar(
+          nextStarred ? "added to favorites (queued)" : "removed from favorites (queued)",
+        );
+      } else {
+        showSnackbar(nextStarred ? "added to favorites" : "removed from favorites");
+      }
     } catch (error) {
       console.error("failed to toggle star for artist:", error);
       setOverrideStarred(!nextStarred);

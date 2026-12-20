@@ -81,6 +81,16 @@ jest.spyOn(AppState, "addEventListener").mockImplementation(((event: string, cb:
   return { remove: jest.fn() };
 }) as any);
 
+jest.mock("@/services/connectivity", () => ({
+  getConnectivityState: jest.fn().mockReturnValue({
+    isEffectivelyOffline: false,
+    manualOfflineMode: false,
+    isServerReachable: true,
+  }),
+  reportServerNetworkError: jest.fn(),
+  reportServerSuccess: jest.fn(),
+}));
+
 jest.mock("@/services/scrobbleQueue", () => ({
   syncPendingScrobbles: jest.fn().mockResolvedValue({ synced: 0, failed: 0 }),
   notifyScrobbleQueueChanged: jest.fn(),

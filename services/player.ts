@@ -45,10 +45,12 @@ import {
   getSongStreamUrl,
   scrobble,
   scrobbleSong,
-  setRating,
-  star,
-  unstar,
 } from "@/services/api";
+import {
+  queueableSetRating,
+  queueableStar,
+  queueableUnstar,
+} from "@/services/mutationQueue";
 import {
   addPendingScrobble,
   clearPlayerSession,
@@ -64,8 +66,6 @@ import {
   setKeepPlayingOnAppDismissed,
   setPlaybackSpeedSetting,
   updateSongCacheLastAccessed,
-  updateSongRating,
-  updateSongStarred,
 } from "@/services/db";
 import {
   notifyScrobbleQueueChanged,
@@ -1615,14 +1615,9 @@ export async function toggleStarCurrentTrack(): Promise<boolean> {
 
   try {
     if (isCurrentlyStarred) {
-      await unstar(songId);
+      await queueableUnstar(songId);
     } else {
-      await star(songId);
-    }
-    try {
-      updateSongStarred(songId, newStarred);
-    } catch {
-      // ignore
+      await queueableStar(songId);
     }
     return !isCurrentlyStarred;
   } catch (error) {
@@ -1664,12 +1659,7 @@ export async function setRatingCurrentTrack(rating: number): Promise<number> {
   updateTrackRatingState(songId, targetRatingVal);
 
   try {
-    await setRating(songId, newRating);
-    try {
-      updateSongRating(songId, targetRatingVal);
-    } catch {
-      // ignore
-    }
+    await queueableSetRating(songId, newRating);
     return newRating;
   } catch (error) {
     updateTrackRatingState(

@@ -41,7 +41,7 @@ describe("LibraryHomeScreen", () => {
     expect(labels).toContain("artists");
     expect(labels).toContain("available offline");
     expect(labels).toContain("download queue");
-    expect(labels).toContain("pending scrobbles");
+    expect(labels).toContain("pending actions");
   });
 
   it("navigates to /library/favorites when favorites button is pressed", () => {

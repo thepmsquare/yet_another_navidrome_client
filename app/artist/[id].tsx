@@ -15,8 +15,6 @@ import { useProgressiveArtwork } from "@/hooks/useProgressiveArtwork";
 import {
   getArtistInfo,
   getCoverArtBaseUrl,
-  star,
-  unstar,
 } from "@/services/api";
 import { ArtworkSize } from "@/services/coverArtCache";
 import {
@@ -24,8 +22,8 @@ import {
   getAllSongCacheEntries,
   getArtistById,
   getSongsByArtistId,
-  updateArtistStarred,
 } from "@/services/db";
+import { queueableStar, queueableUnstar } from "@/services/mutationQueue";
 import { playPlaylist } from "@/services/player";
 import { subscribeSongCache } from "@/services/songCache";
 import { artistDetailStyles } from "@/stylesheets";
@@ -142,11 +140,10 @@ export default function ArtistDetailScreen() {
 
     try {
       if (isCurrentlyStarred) {
-        await unstar({ artistId: id });
+        await queueableUnstar({ artistId: id });
       } else {
-        await star({ artistId: id });
+        await queueableStar({ artistId: id });
       }
-      updateArtistStarred(id, nextStarredValue);
       setArtist((prev) =>
         prev ? { ...prev, starred: nextStarredValue } : null,
       );
