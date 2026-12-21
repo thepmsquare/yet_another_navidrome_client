@@ -40,6 +40,7 @@ export interface SongContextMenuModalProps {
   onGoToArtist?: (artistId: string) => void;
   onGoToAlbum?: (albumId: string) => void;
   onStarredChange?: (starred: boolean) => void;
+  onRemoveFromPlaylist?: () => void;
 }
 
 export function SongContextMenuModal({
@@ -52,6 +53,7 @@ export function SongContextMenuModal({
   onGoToArtist,
   onGoToAlbum,
   onStarredChange,
+  onRemoveFromPlaylist,
 }: SongContextMenuModalProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -177,6 +179,12 @@ export function SongContextMenuModal({
       console.error("failed to toggle star from context menu:", err);
     }
   }, [song, isStarred, onDismiss, onStarredChange]);
+
+  const handleRemoveFromPlaylist = useCallback(() => {
+    triggerHapticSelection();
+    onDismiss();
+    onRemoveFromPlaylist?.();
+  }, [onDismiss, onRemoveFromPlaylist]);
 
   if (!song) return null;
 
@@ -361,6 +369,30 @@ export function SongContextMenuModal({
                 style={[styles.menuLabel, { color: theme.colors.onSurface }]}
               >
                 go to album
+              </Text>
+            </View>
+          </TouchableRipple>
+        ) : null}
+
+        {onRemoveFromPlaylist ? (
+          <TouchableRipple
+            onPress={handleRemoveFromPlaylist}
+            accessibilityRole="button"
+            accessibilityLabel="remove from playlist"
+            style={styles.menuItem}
+          >
+            <View style={styles.menuItemRow}>
+              <IconButton
+                icon="playlist-remove"
+                size={24}
+                iconColor={theme.colors.error}
+                style={styles.menuIcon}
+              />
+              <Text
+                variant="bodyLarge"
+                style={[styles.menuLabel, { color: theme.colors.error }]}
+              >
+                remove from playlist
               </Text>
             </View>
           </TouchableRipple>

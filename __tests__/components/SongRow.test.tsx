@@ -305,6 +305,32 @@ describe("SongContextMenuModal", () => {
     expect(addToQueue).toHaveBeenCalledWith(mockSong);
   });
 
+  it("removes the track from the playlist and closes the modal", () => {
+    const onDismiss = jest.fn();
+    const onRemoveFromPlaylist = jest.fn();
+    let component: any;
+    renderer.act(() => {
+      component = renderer.create(
+        <SongContextMenuModal
+          visible={true}
+          onDismiss={onDismiss}
+          song={mockSong}
+          onRemoveFromPlaylist={onRemoveFromPlaylist}
+        />,
+      );
+    });
+
+    const removeBtn = component.root.findByProps({
+      accessibilityLabel: "remove from playlist",
+    });
+    renderer.act(() => {
+      removeBtn.props.onPress();
+    });
+
+    expect(onRemoveFromPlaylist).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
   it("navigates to artist when go to artist is clicked", () => {
     const onDismiss = jest.fn();
     let component: any;

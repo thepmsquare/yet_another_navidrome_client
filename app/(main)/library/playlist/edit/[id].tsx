@@ -428,7 +428,7 @@ export default function PlaylistEditScreen() {
                   showTrackNumber
                   trackNumber={index + 1}
                   showDuration
-                  showMoreButton={false}
+                  showMoreButton
                   leftActions={canReorder ? dragHandle : undefined}
                   rightActions={
                     canEdit ? (
@@ -446,6 +446,8 @@ export default function PlaylistEditScreen() {
                   onPress={() => {}}
                   getArtUrl={getArtUrl}
                   initialCacheEntry={cacheEntries.get(item.id) ?? null}
+                  onRemoveFromPlaylist={() => handleRemoveSong(index)}
+                  disabled={saving}
                 />
               )}
             />

@@ -1,5 +1,15 @@
 # changelog
 
+## unreleased
+
+### user release notes
+
+- add remove from playlist to track context menus while editing a playlist.
+
+### internal notes
+
+- pass an optional removal callback through `SongRow` and `SongContextMenuModal`, and add coverage for context-menu removal.
+
 ## 2.49.0+101
 
 ### user release notes
