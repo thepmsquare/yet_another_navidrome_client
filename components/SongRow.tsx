@@ -34,6 +34,7 @@ export interface SongRowProps {
   showDuration?: boolean;
   getArtUrl?: ((id?: string | null) => string | null) | null;
   onStarredChange?: (starred: boolean) => void;
+  onRemoveFromPlaylist?: () => void;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -59,6 +60,7 @@ export function SongRow({
   showDuration = false,
   getArtUrl: propGetArtUrl,
   onStarredChange,
+  onRemoveFromPlaylist,
   disabled = false,
   style,
   testID,
@@ -296,6 +298,7 @@ export function SongRow({
           song={song}
           getArtUrl={getArtUrl}
           onStarredChange={onStarredChange}
+          onRemoveFromPlaylist={onRemoveFromPlaylist}
         />
       ) : null}
     </>
