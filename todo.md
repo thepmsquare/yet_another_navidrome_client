@@ -72,10 +72,6 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
   - **context:** `expo-image` (`ExpoImageAppGlideModule`) and `Glide` share `cacheDir/image_manager_disk_cache` using Glide's default `InternalCacheDiskCacheFactory` cap of 250 MiB.
   - **task:** audited default cap (250 MiB, bounded and OS-evictable); overriding it requires patching `expo-image`'s `AppGlideModule`, so keeping the 250 MiB default.
 
-- [ ] **incremental / delta library sync** (`off-8`)
-  - **context:** [`client_app_sync()`](./services/api.ts) pulls the entire library each sync.
-  - **task:** use `getScanStatus` / server scan timestamps to fetch only changed albums and tracks since the last sync.
-
 - [x] **refresh expo-image cache on force sync** (`off-11`)
   - **context:** [`client_app_sync(true)`](./services/api.ts) triggered by `force sync` in [`app/(main)/sync.tsx`](<./app/(main)/sync.tsx>) does not currently call `Image.clearDiskCache()` or `Image.clearMemoryCache()`, so updated server artwork may stay stale.
   - **task:** clear `expo-image` disk and memory caches (and re-fetch any locally cached offline artwork) when running a force sync.
@@ -172,3 +168,6 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
 - [ ] **generate & export wrapped-style listening recap** (`future-8`)
   - **context:** standard subsonic and opensubsonic apis only expose cumulative `playCount` and the single latest `played` timestamp, with no endpoint for timestamped play history. to keep the server as the single source of truth across multi-client/multi-device setups (rather than maintaining local-only play logs), time-split recaps require querying navidrome's native api v1 scrobble history (introduced in `v0.64.0+`, with server-side history recorded from `v0.59.0+`). navidrome api v1 is currently marked work-in-progress / unstable (openapi spec at `/api/v1/openapi.json`) and uses separate auth (`POST /auth/login` with rotating jwt via `x-nd-authorization: Bearer <token>`).
   - **task:** once navidrome api v1 stabilizes (or behind a `v0.64.0+` server version gate), authenticate against the native api, fetch timestamped scrobble history into a refreshable sqlite query cache for sql aggregation (top artists, albums, tracks, genres, listening time, time-split breakdowns), and export shareable recap cards/images (e.g. via `react-native-view-shot` + `expo-sharing`).
+- [ ] **incremental / delta library sync** (`future-9`)
+  - **context:** [`client_app_sync()`](./services/api.ts) already uses `getScanStatus` (`lastScan`) to skip syncs when no scan has occurred and `playlist.changed` for incremental playlists, but falls back to paging the full library via `search3` when `lastScan` changes. standard subsonic/opensubsonic apis lack an `updatedAt` / `since` filter and deletion tombstones (`getAlbumList2?type=newest` sorts by `created`, which misses metadata/tag edits and deletions). navidrome's native api v1 (`/api/v1/releases`, `/api/v1/tracks`, `/api/v1/capabilities`, openapi spec at `/api/v1/openapi.json`) supports `filter`, `sort`, `updatedAt`/`createdAt` timestamps, and `filter=missing:true`, but is currently alpha/experimental and disabled by default (`DevAPIv1`), and uses bearer auth instead of subsonic auth.
+  - **task:** once navidrome api v1 stabilizes and is enabled by default, probe `/api/v1/capabilities` and use `/api/v1/releases` + `/api/v1/tracks` filtered/sorted by `updatedAt` (plus `missing:true` / count checks for deletions) as a delta sync fast-path, keeping the full subsonic `search3` staging sync as fallback for older servers.
