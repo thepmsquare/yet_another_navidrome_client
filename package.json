@@ -12,9 +12,12 @@
     "android:release": "expo run:android --variant release",
     "lint": "expo lint",
     "lint:changelog": "node scripts/validate_changelog.js",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run lint && npm test",
     "postinstall": "node scripts/validate_changelog.js",
     "release": "node scripts/release.js",
     "test": "jest",
+    "test:coverage": "jest --coverage",
     "pretest": "node scripts/validate_changelog.js"
   },
   "dependencies": {
