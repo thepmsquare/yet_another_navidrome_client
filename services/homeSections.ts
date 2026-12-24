@@ -1,6 +1,5 @@
-import * as SecureStore from "expo-secure-store";
-
 import { HOME_SECTIONS, type HomeSectionDefinition } from "@/components/home";
+import { getSyncMeta, setSyncMeta } from "@/services/db";
 import { parseHomeSections } from "@/services/migration/settings";
 import type { HomeSectionConfig } from "@/types";
 
@@ -24,7 +23,7 @@ export const HOME_SECTION_LABELS: Record<string, string> = {
 
 export async function getHomeSections(): Promise<HomeSectionConfig[]> {
   try {
-    const raw = await SecureStore.getItemAsync("home_sections");
+    const raw = getSyncMeta("home_sections");
     const parsed = parseHomeSections(raw);
     if (parsed && parsed.length > 0) {
       // Ensure all current sections are represented (append missing ones)
@@ -38,7 +37,7 @@ export async function getHomeSections(): Promise<HomeSectionConfig[]> {
       return completeList;
     }
   } catch (err) {
-    console.error("failed to read home_sections from secure store:", err);
+    console.error("failed to read home_sections from sync_meta:", err);
   }
   return DEFAULT_HOME_SECTIONS.map((s) => ({ ...s }));
 }
@@ -46,7 +45,7 @@ export async function getHomeSections(): Promise<HomeSectionConfig[]> {
 export async function saveHomeSections(
   sections: HomeSectionConfig[],
 ): Promise<void> {
-  await SecureStore.setItemAsync("home_sections", JSON.stringify(sections));
+  setSyncMeta("home_sections", JSON.stringify(sections));
 }
 
 export function resolveHomeSections(

@@ -13,6 +13,7 @@ import {
   getKeepPlayingOnAppDismissed,
   getScrobbleMinDuration,
   getScrobbleMinPercent,
+  getSyncMeta,
 } from "@/services/db";
 import {
   FONT_FAMILY_OPTIONS,
@@ -47,10 +48,8 @@ export async function createBackupData(): Promise<BackupData> {
   const serverUrl = await SecureStore.getItemAsync("serverUrl");
   const username = await SecureStore.getItemAsync("username");
   const password = await SecureStore.getItemAsync("password");
-  const stopPlaybackStr = await SecureStore.getItemAsync(
-    "stop_playback_on_task_removed",
-  );
-  const homeSectionsStr = await SecureStore.getItemAsync("home_sections");
+  const stopPlaybackStr = getSyncMeta("stop_playback_on_task_removed");
+  const homeSectionsStr = getSyncMeta("home_sections");
 
   const keepPlaying = getKeepPlayingOnAppDismissed();
   const stopPlayback =

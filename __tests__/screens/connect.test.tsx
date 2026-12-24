@@ -64,6 +64,7 @@ jest.mock("@/services/db", () => ({
   setHapticsEnabled: jest.fn(),
   setScrobbleMinDuration: jest.fn(),
   setScrobbleMinPercent: jest.fn(),
+  setSyncMeta: jest.fn(),
 }));
 
 jest.mock("@/services/lyrics", () => ({
@@ -153,11 +154,11 @@ describe("ConnectScreen - handleImportProfile", () => {
     expect(db.setHapticsEnabled).toHaveBeenCalledWith(false);
 
     // Verify legacy & home sections saved
-    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+    expect(db.setSyncMeta).toHaveBeenCalledWith(
       "stop_playback_on_task_removed",
       "false",
     );
-    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+    expect(db.setSyncMeta).toHaveBeenCalledWith(
       "home_sections",
       JSON.stringify(mockProfile.home_sections),
     );

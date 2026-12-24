@@ -3,7 +3,11 @@ import renderer, { act } from "react-test-renderer";
 
 import RootLayout from "@/app/_layout";
 import { ping } from "@/services/api";
-import { runLegacyMigration } from "@/services/migration";
+import { getSyncMeta, setSyncMeta } from "@/services/db";
+import {
+  migrateSecureStoreSettingsToSyncMeta,
+  runLegacyMigration,
+} from "@/services/migration";
 import { showSnackbar } from "@/services/snackbar";
 import * as SecureStore from "expo-secure-store";
 
@@ -12,8 +16,14 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(),
 }));
 
+jest.mock("@/services/db", () => ({
+  getSyncMeta: jest.fn(),
+  setSyncMeta: jest.fn(),
+}));
+
 jest.mock("@/services/migration", () => ({
   runLegacyMigration: jest.fn(),
+  migrateSecureStoreSettingsToSyncMeta: jest.fn(),
 }));
 
 jest.mock("@/services/api", () => ({
@@ -117,6 +127,9 @@ jest.mock("expo-router", () => {
 });
 
 const mockMigrate = runLegacyMigration as jest.Mock;
+const mockMigrateSettings = migrateSecureStoreSettingsToSyncMeta as jest.Mock;
+const mockGetSyncMeta = getSyncMeta as jest.Mock;
+const mockSetSyncMeta = setSyncMeta as jest.Mock;
 const mockGetItem = SecureStore.getItemAsync as jest.Mock;
 const mockSetItem = SecureStore.setItemAsync as jest.Mock;
 const mockPing = ping as jest.Mock;
@@ -127,6 +140,8 @@ describe("RootLayout credential migration", () => {
     capturedChangelogProps = null;
     capturedLegacyModalProps = null;
     mockMigrate.mockResolvedValue({ status: "already-complete" });
+    mockMigrateSettings.mockResolvedValue({ status: "already-complete" });
+    mockGetSyncMeta.mockReturnValue(null);
     mockGetItem.mockResolvedValue(null);
     mockSetItem.mockResolvedValue(undefined);
     mockPing.mockResolvedValue({ serverVersion: "0.54.0" });
@@ -276,7 +291,7 @@ describe("RootLayout credential migration", () => {
     });
 
     expect(mockDeleteLegacyOfflineCache).toHaveBeenCalledTimes(1);
-    expect(mockSetItem).toHaveBeenCalledWith(
+    expect(mockSetSyncMeta).toHaveBeenCalledWith(
       "legacy_cache_cleared_bytes",
       "52428800",
     );
@@ -366,7 +381,7 @@ describe("RootLayout credential migration", () => {
       capturedLegacyModalProps?.onDismiss?.();
     });
 
-    expect(mockSetItem).toHaveBeenCalledWith(
+    expect(mockSetSyncMeta).toHaveBeenCalledWith(
       "legacy_cache_prompt_dismissed",
       "true",
     );
@@ -376,9 +391,9 @@ describe("RootLayout credential migration", () => {
       tree!.unmount();
     });
 
-    // Simulate next launch where SecureStore returns "true" for dismissal
+    // Simulate next launch where sync_meta returns "true" for dismissal
     capturedLegacyModalProps = null;
-    mockGetItem.mockImplementation(async (key: string) =>
+    mockGetSyncMeta.mockImplementation((key: string) =>
       key === "legacy_cache_prompt_dismissed" ? "true" : null,
     );
 

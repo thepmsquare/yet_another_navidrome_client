@@ -66,4 +66,12 @@ export async function runLegacyMigration(): Promise<LegacyMigrationResult> {
 }
 
 export type { CredentialMigrationResult } from "./credentials";
+export {
+  migrateSecureStoreSettingsToSyncMeta,
+  NON_SECRET_SECURE_STORE_KEYS,
+  SECURE_STORE_SETTINGS_MIGRATION_KEY,
+  SECURE_STORE_SETTINGS_MIGRATION_VALUE,
+  type NonSecretSecureStoreKey,
+  type SecureStoreSettingsMigrationResult,
+} from "./secureStoreSettings";
 export type { SettingsMigrationResult } from "./settings";

@@ -68,12 +68,12 @@ describe("session service: logout", () => {
       "serverUrl",
       "username",
       "password",
-      "stop_playback_on_task_removed",
-      "home_sections",
     ];
     for (const key of expectedKeys) {
       expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith(key);
     }
+    expect(SecureStore.deleteItemAsync).not.toHaveBeenCalledWith("stop_playback_on_task_removed");
+    expect(SecureStore.deleteItemAsync).not.toHaveBeenCalledWith("home_sections");
     expect(notifyAuthState).toHaveBeenCalledWith(false);
   });
 

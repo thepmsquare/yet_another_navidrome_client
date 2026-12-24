@@ -106,9 +106,13 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
 - [ ] **backup profile credentials encryption** (`sec-2`)
   - **task:** optional passphrase-based encryption for exported profiles. `sec-1` provides the disclosure.
 
-- [ ] **move non-secret settings out of securestore**
-  - **context:** non-secret preferences (`home_sections`, `last_seen_version_code`, `legacy_cache_prompt_dismissed`, `legacy_cache_cleared_bytes`, and `stop_playback_on_task_removed`) are currently stored in `expo-secure-store`.
-  - **task:** migrate those keys into sqlite `sync_meta` (keeping `stop_playback_on_task_removed` mirrored in native `SharedPreferences`), leaving only credentials (`serverUrl`, `username`, `password`, `serverUrls`, `labels`, `subsonicVersion`) in secure store. requires a one-time migration and updates to [`services/backup.ts`](./services/backup.ts) export/import (preserving compatibility with older backups), [`services/session.ts`](./services/session.ts), and `services/migration/*`.
+- [x] **move non-secret settings out of securestore**
+  - **context:** non-secret preferences (`home_sections`, `last_seen_version_code`, `legacy_cache_prompt_dismissed`, `legacy_cache_cleared_bytes`, and `stop_playback_on_task_removed`) were previously stored in `expo-secure-store`.
+  - **task:** migrated those keys into sqlite `sync_meta` via a one-time migration (`services/migration/secureStoreSettings.ts`) run before `checkVersionCodeUpdate()` and `cleanupLegacyCache()`, leaving only credentials (`serverUrl`, `username`, `password`, `serverUrls`, `labels`, `subsonicVersion`) in secure store. updated [`services/backup.ts`](./services/backup.ts) export/import (preserving compatibility with older backups), [`app/(auth)/connect.tsx`](./app/(auth)/connect.tsx), [`services/homeSections.ts`](./services/homeSections.ts), [`services/session.ts`](./services/session.ts), [`app/_layout.tsx`](./app/_layout.tsx), and `services/migration/settings.ts`. note: `clearDatabase()` wipes all of `sync_meta` on logout, so `last_seen_version_code` resetting on logout (re-showing the "what's new" modal when `serverUrl` is set) is accepted for now.
+
+- [ ] **evaluate mirroring `stop_playback_on_task_removed` in native sharedpreferences**
+  - **context:** there are currently no native kotlin/java references to `stop_playback_on_task_removed` or `keep_playing_on_app_dismissed` in `android/` or `modules/` (only the v1 read key `flutter.stop_playback_on_task_removed` in `modules/legacy-prefs/index.ts`). in v1 it lived in `FlutterSharedPreferences`; in v2 it now lives in sqlite `sync_meta` alongside the inverted `keep_playing_on_app_dismissed` key.
+  - **task:** evaluate whether the native playback service (e.g. `onTaskRemoved`) needs direct `SharedPreferences` access to `stop_playback_on_task_removed`. if implemented, write/mirror the value on setting update, profile import, and v1 migration, and reset/clear the mirrored native value in `logout()` (`services/session.ts`).
 
 ## architecture & code health
 

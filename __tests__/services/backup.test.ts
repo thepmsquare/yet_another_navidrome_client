@@ -11,6 +11,7 @@ import {
   parseProfileData,
   pickProfileFile,
 } from "@/services/backup";
+import { getSyncMeta } from "@/services/db";
 import { APP_IDENTIFIER_FOR_PROFILE_EXPORT, BACKUP_VERSION } from "@/utils/constants";
 
 jest.mock("expo-secure-store", () => ({
@@ -26,6 +27,7 @@ jest.mock("@/services/db", () => ({
   getHapticsEnabled: jest.fn().mockReturnValue(true),
   getDownloadWifiOnlySetting: jest.fn().mockReturnValue(false),
   getFontFamilySetting: jest.fn().mockReturnValue("inter"),
+  getSyncMeta: jest.fn().mockReturnValue(null),
 }));
 
 jest.mock("@/services/lyrics", () => ({
@@ -78,15 +80,20 @@ describe("backup service", () => {
           if (key === "serverUrl") return "https://music.example.com";
           if (key === "username") return "actual username";
           if (key === "password") return "actual_password";
-          if (key === "stop_playback_on_task_removed") return "true";
-          if (key === "home_sections")
-            return JSON.stringify([
-              { id: "most_played", visible: true },
-              { id: "random_tracks", visible: false },
-            ]);
+          return null;
           return null;
         },
       );
+
+      (getSyncMeta as jest.Mock).mockImplementation((key: string) => {
+        if (key === "stop_playback_on_task_removed") return "true";
+        if (key === "home_sections")
+          return JSON.stringify([
+            { id: "most_played", visible: true },
+            { id: "random_tracks", visible: false },
+          ]);
+        return null;
+      });
 
       const backup = await createBackupData();
 
@@ -122,6 +129,7 @@ describe("backup service", () => {
 
     it("should default missing credentials to empty strings and fallback home sections", async () => {
       (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(null);
+      (getSyncMeta as jest.Mock).mockReturnValue(null);
 
       const backup = await createBackupData();
 

@@ -9,6 +9,7 @@
 ### internal notes
 
 - pass an optional removal callback through `SongRow` and `SongContextMenuModal`, and add coverage for context-menu removal.
+- move `home_sections`, `last_seen_version_code`, `legacy_cache_prompt_dismissed`, `legacy_cache_cleared_bytes`, and `stop_playback_on_task_removed` from `expo-secure-store` into sqlite `sync_meta` via a one-time migration (`services/migration/secureStoreSettings.ts`), updating `app/_layout.tsx`, `services/backup.ts`, `app/(auth)/connect.tsx`, `services/homeSections.ts`, `services/session.ts`, `services/migration/settings.ts`, and tests; add a follow-up todo to evaluate native `SharedPreferences` mirroring for `stop_playback_on_task_removed`.
 
 ## 2.49.0+101
 

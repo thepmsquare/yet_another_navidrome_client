@@ -50,8 +50,6 @@ export async function logout(): Promise<void> {
     "serverUrl",
     "username",
     "password",
-    "stop_playback_on_task_removed",
-    "home_sections",
   ];
   await Promise.allSettled(
     keysToDelete.map((key) => SecureStore.deleteItemAsync(key)),

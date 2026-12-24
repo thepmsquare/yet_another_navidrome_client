@@ -21,6 +21,7 @@ import { OfflineStatusBanner } from "@/components/OfflineStatusBanner";
 import { ConnectivityProvider } from "@/contexts/ConnectivityContext";
 import { PlayerOverlayProvider } from "@/contexts/PlayerOverlayContext";
 import { ping, subscribeAuthState } from "@/services/api";
+import { getSyncMeta, setSyncMeta } from "@/services/db";
 import {
   buildPaperFonts,
   FONT_ASSETS,
@@ -31,7 +32,10 @@ import {
   checkLegacyOfflineCache,
   deleteLegacyOfflineCache,
 } from "@/services/legacyCache";
-import { runLegacyMigration } from "@/services/migration";
+import {
+  migrateSecureStoreSettingsToSyncMeta,
+  runLegacyMigration,
+} from "@/services/migration";
 import { SnackbarPayload, subscribeSnackbar } from "@/services/snackbar";
 import {
   resumePendingDownloadsAfterRestart,
@@ -122,9 +126,7 @@ export default function RootLayout() {
 
     async function checkVersionCodeUpdate() {
       try {
-        const lastSeen = await SecureStore.getItemAsync(
-          "last_seen_version_code",
-        );
+        const lastSeen = getSyncMeta("last_seen_version_code");
         const serverUrl = await SecureStore.getItemAsync("serverUrl");
         if (lastSeen !== null) {
           const prevCode = parseInt(lastSeen, 10);
@@ -135,10 +137,7 @@ export default function RootLayout() {
           // Existing logged-in user updating to a newer build
           setShowWhatsNew(true);
         }
-        await SecureStore.setItemAsync(
-          "last_seen_version_code",
-          String(APP_VERSION_CODE),
-        );
+        setSyncMeta("last_seen_version_code", String(APP_VERSION_CODE));
       } catch (e) {
         console.error("failed to check version code update:", e);
       }
@@ -158,6 +157,15 @@ export default function RootLayout() {
         }
       } catch (e) {
         console.error("failed to run legacy migration:", e);
+      }
+
+      // one-time move of non-secret settings from secure store into sqlite
+      // `sync_meta`. must finish before `checkVersionCodeUpdate()` and
+      // `cleanupLegacyCache()` read those keys.
+      try {
+        await migrateSecureStoreSettingsToSyncMeta();
+      } catch (e) {
+        console.error("failed to migrate non-secret settings:", e);
       }
 
       await Promise.all([checkToken(), checkVersionCodeUpdate()]);
@@ -205,19 +213,14 @@ export default function RootLayout() {
 
     async function cleanupLegacyCache() {
       try {
-        const [dismissed, savedClearedBytes, info] = await Promise.all([
-          SecureStore.getItemAsync("legacy_cache_prompt_dismissed"),
-          SecureStore.getItemAsync("legacy_cache_cleared_bytes"),
-          checkLegacyOfflineCache(),
-        ]);
+        const dismissed = getSyncMeta("legacy_cache_prompt_dismissed");
+        const savedClearedBytes = getSyncMeta("legacy_cache_cleared_bytes");
+        const info = await checkLegacyOfflineCache();
 
         if (info.exists && info.sizeBytes > 0) {
           const res = await deleteLegacyOfflineCache();
           if (res.success) {
-            await SecureStore.setItemAsync(
-              "legacy_cache_cleared_bytes",
-              String(info.sizeBytes),
-            );
+            setSyncMeta("legacy_cache_cleared_bytes", String(info.sizeBytes));
             if (dismissed !== "true") {
               setPendingLegacyCacheBytes(info.sizeBytes);
             }
@@ -257,11 +260,11 @@ export default function RootLayout() {
   const handleDismissLegacyCacheModal = () => {
     setShowLegacyCacheModal(false);
     setPendingLegacyCacheBytes(0);
-    SecureStore.setItemAsync("legacy_cache_prompt_dismissed", "true").catch(
-      (e) => {
-        console.error("failed to persist legacy cache dismissal:", e);
-      },
-    );
+    try {
+      setSyncMeta("legacy_cache_prompt_dismissed", "true");
+    } catch (e) {
+      console.error("failed to persist legacy cache dismissal:", e);
+    }
   };
 
   const paperTheme = useMemo(() => {

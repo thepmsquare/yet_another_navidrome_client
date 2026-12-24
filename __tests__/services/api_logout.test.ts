@@ -77,12 +77,12 @@ describe("api logout and auth state", () => {
         "serverUrl",
         "username",
         "password",
-        "stop_playback_on_task_removed",
-        "home_sections",
       ];
       expectedDeletedKeys.forEach((key) => {
         expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith(key);
       });
+      expect(SecureStore.deleteItemAsync).not.toHaveBeenCalledWith("stop_playback_on_task_removed");
+      expect(SecureStore.deleteItemAsync).not.toHaveBeenCalledWith("home_sections");
 
       expect(authListener).toHaveBeenCalledWith(false);
       unsubscribe();

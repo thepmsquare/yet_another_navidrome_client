@@ -1,11 +1,10 @@
-import * as SecureStore from "expo-secure-store";
-
 import { readLegacyPreferencesResult } from "@/modules/legacy-prefs";
 import type { LegacyPrefsReadResult } from "@/modules/legacy-prefs";
 import {
   setAutoCacheEnabled,
   setAutoCacheMaxBytes,
   setKeepPlayingOnAppDismissed,
+  setSyncMeta,
 } from "@/services/db";
 import type { HomeSectionConfig } from "@/types";
 
@@ -50,7 +49,7 @@ export function parseHomeSections(
  * - `auto_save_offline_played`        -> `auto_cache_enabled`
  * - `auto_save_offline_max_bytes`     -> `auto_cache_max_bytes`
  * - `stop_playback_on_task_removed`   -> `keep_playing_on_app_dismissed` (inverted)
- * - `home_sections`                   -> secure store `home_sections`
+ * - `home_sections`                   -> `sync_meta` `home_sections`
  * - `auto_save_offline_lru_evict`     -> no v2 setting; v2 always evicts by lru
  *
  * the pre-1.1.0 `auto_download_*` names are resolved by
@@ -102,7 +101,7 @@ export async function migrateLegacySettings(): Promise<SettingsMigrationResult> 
 
     if (legacy.stopPlaybackOnTaskRemoved !== null) {
       setKeepPlayingOnAppDismissed(!legacy.stopPlaybackOnTaskRemoved);
-      await SecureStore.setItemAsync(
+      setSyncMeta(
         "stop_playback_on_task_removed",
         String(legacy.stopPlaybackOnTaskRemoved),
       );
@@ -110,10 +109,7 @@ export async function migrateLegacySettings(): Promise<SettingsMigrationResult> 
     }
 
     if (homeSections) {
-      await SecureStore.setItemAsync(
-        "home_sections",
-        JSON.stringify(homeSections),
-      );
+      setSyncMeta("home_sections", JSON.stringify(homeSections));
       applied.push("home_sections");
     }
   } catch (error) {

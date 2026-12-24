@@ -1,20 +1,15 @@
-import * as SecureStore from "expo-secure-store";
-
 import { readLegacyPreferencesResult } from "@/modules/legacy-prefs";
 import type { LegacyPreferences } from "@/modules/legacy-prefs";
 import {
   setAutoCacheEnabled,
   setAutoCacheMaxBytes,
   setKeepPlayingOnAppDismissed,
+  setSyncMeta,
 } from "@/services/db";
 import {
   migrateLegacySettings,
   parseHomeSections,
 } from "@/services/migration/settings";
-
-jest.mock("expo-secure-store", () => ({
-  setItemAsync: jest.fn(),
-}));
 
 jest.mock("@/modules/legacy-prefs", () => ({
   readLegacyPreferencesResult: jest.fn(),
@@ -24,13 +19,14 @@ jest.mock("@/services/db", () => ({
   setAutoCacheEnabled: jest.fn(),
   setAutoCacheMaxBytes: jest.fn(),
   setKeepPlayingOnAppDismissed: jest.fn(),
+  setSyncMeta: jest.fn(),
 }));
 
-const mockSetItem = SecureStore.setItemAsync as jest.Mock;
 const mockReadLegacy = readLegacyPreferencesResult as jest.Mock;
 const mockSetAutoCacheEnabled = setAutoCacheEnabled as jest.Mock;
 const mockSetAutoCacheMaxBytes = setAutoCacheMaxBytes as jest.Mock;
 const mockSetKeepPlaying = setKeepPlayingOnAppDismissed as jest.Mock;
+const mockSetSyncMeta = setSyncMeta as jest.Mock;
 
 function legacyPrefs(
   overrides: Partial<LegacyPreferences> = {},
@@ -85,11 +81,11 @@ describe("parseHomeSections", () => {
 
 describe("migrateLegacySettings", () => {
   beforeEach(() => {
-    mockSetItem.mockReset().mockResolvedValue(undefined);
     mockReadLegacy.mockReset();
     mockSetAutoCacheEnabled.mockReset();
     mockSetAutoCacheMaxBytes.mockReset();
     mockSetKeepPlaying.mockReset();
+    mockSetSyncMeta.mockReset();
     jest.spyOn(console, "error").mockImplementation(() => {});
     jest.spyOn(console, "warn").mockImplementation(() => {});
   });
@@ -126,11 +122,11 @@ describe("migrateLegacySettings", () => {
     expect(mockSetAutoCacheEnabled).toHaveBeenCalledWith(false);
     expect(mockSetAutoCacheMaxBytes).toHaveBeenCalledWith(2_147_483_648);
     expect(mockSetKeepPlaying).toHaveBeenCalledWith(true);
-    expect(mockSetItem).toHaveBeenCalledWith(
+    expect(mockSetSyncMeta).toHaveBeenCalledWith(
       "stop_playback_on_task_removed",
       "false",
     );
-    expect(mockSetItem).toHaveBeenCalledWith(
+    expect(mockSetSyncMeta).toHaveBeenCalledWith(
       "home_sections",
       JSON.stringify([
         { id: "most_played", visible: true },
@@ -167,7 +163,7 @@ describe("migrateLegacySettings", () => {
     expect(mockSetAutoCacheEnabled).not.toHaveBeenCalled();
     expect(mockSetAutoCacheMaxBytes).not.toHaveBeenCalled();
     expect(mockSetKeepPlaying).not.toHaveBeenCalled();
-    expect(mockSetItem).not.toHaveBeenCalled();
+    expect(mockSetSyncMeta).not.toHaveBeenCalled();
   });
 
   it("skips a logged-out legacy session", async () => {
@@ -231,12 +227,14 @@ describe("migrateLegacySettings", () => {
     });
   });
 
-  it("reports a failure when a secure-store write throws", async () => {
-    const error = new Error("secure store unavailable");
+  it("reports a failure when a sync_meta write throws", async () => {
+    const error = new Error("sqlite unavailable");
     mockReadLegacy.mockResolvedValue(
       ok(legacyPrefs({ homeSections: '[{"id":"most_played","visible":true}]' })),
     );
-    mockSetItem.mockRejectedValue(error);
+    mockSetSyncMeta.mockImplementation(() => {
+      throw error;
+    });
 
     await expect(migrateLegacySettings()).resolves.toEqual({
       status: "failed",

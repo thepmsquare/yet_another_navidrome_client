@@ -1,5 +1,4 @@
-import * as SecureStore from "expo-secure-store";
-
+import { getSyncMeta, setSyncMeta } from "@/services/db";
 import {
   DEFAULT_HOME_SECTIONS,
   getHomeSections,
@@ -7,9 +6,9 @@ import {
   saveHomeSections,
 } from "@/services/homeSections";
 
-jest.mock("expo-secure-store", () => ({
-  getItemAsync: jest.fn(),
-  setItemAsync: jest.fn(),
+jest.mock("@/services/db", () => ({
+  getSyncMeta: jest.fn(),
+  setSyncMeta: jest.fn(),
 }));
 
 describe("homeSections service", () => {
@@ -18,8 +17,8 @@ describe("homeSections service", () => {
   });
 
   describe("getHomeSections", () => {
-    it("returns default home sections when secure store has nothing", async () => {
-      (SecureStore.getItemAsync as jest.Mock).mockResolvedValueOnce(null);
+    it("returns default home sections when sync_meta has nothing", async () => {
+      (getSyncMeta as jest.Mock).mockReturnValueOnce(null);
 
       const sections = await getHomeSections();
       expect(sections).toEqual(DEFAULT_HOME_SECTIONS);
@@ -30,9 +29,7 @@ describe("homeSections service", () => {
         { id: "recently_played", visible: true },
         { id: "most_played", visible: false },
       ];
-      (SecureStore.getItemAsync as jest.Mock).mockResolvedValueOnce(
-        JSON.stringify(stored),
-      );
+      (getSyncMeta as jest.Mock).mockReturnValueOnce(JSON.stringify(stored));
 
       const sections = await getHomeSections();
       expect(sections[0]).toEqual({ id: "recently_played", visible: true });
@@ -43,9 +40,9 @@ describe("homeSections service", () => {
 
     it("returns defaults when reading throws an error", async () => {
       const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
-      (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(
-        new Error("secure store failure"),
-      );
+      (getSyncMeta as jest.Mock).mockImplementationOnce(() => {
+        throw new Error("sqlite failure");
+      });
 
       const sections = await getHomeSections();
       expect(sections).toEqual(DEFAULT_HOME_SECTIONS);
@@ -55,11 +52,11 @@ describe("homeSections service", () => {
   });
 
   describe("saveHomeSections", () => {
-    it("persists home sections to secure store", async () => {
+    it("persists home sections to sync_meta", async () => {
       const sections = [{ id: "most_played", visible: true }];
       await saveHomeSections(sections);
 
-      expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      expect(setSyncMeta).toHaveBeenCalledWith(
         "home_sections",
         JSON.stringify(sections),
       );

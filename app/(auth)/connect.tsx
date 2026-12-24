@@ -23,6 +23,7 @@ import {
   setHapticsEnabled,
   setScrobbleMinDuration,
   setScrobbleMinPercent,
+  setSyncMeta,
 } from "@/services/db";
 import { setFontFamily } from "@/services/fontFamily";
 import { setLyricsMode } from "@/services/lyrics";
@@ -316,17 +317,14 @@ export default function ConnectScreen() {
       }
 
       if (profile.stop_playback_on_task_removed !== undefined) {
-        await SecureStore.setItemAsync(
+        setSyncMeta(
           "stop_playback_on_task_removed",
           String(profile.stop_playback_on_task_removed),
         );
       }
 
       if (profile.home_sections !== undefined) {
-        await SecureStore.setItemAsync(
-          "home_sections",
-          JSON.stringify(profile.home_sections),
-        );
+        setSyncMeta("home_sections", JSON.stringify(profile.home_sections));
       }
 
       notifyAuthState(true);
