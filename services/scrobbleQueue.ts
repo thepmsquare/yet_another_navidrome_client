@@ -5,6 +5,7 @@ import {
   incrementPendingScrobbleAttempts,
   removePendingScrobble as removePendingScrobbleDb,
 } from "@/services/db";
+import { logError, logInfo } from "@/services/eventLog";
 
 let isSyncing = false;
 type QueueListener = () => void;
@@ -63,6 +64,11 @@ export async function syncSinglePendingScrobble(id: number): Promise<boolean> {
     return true;
   } catch (err) {
     console.error(`failed to sync pending scrobble for ${item.songId}:`, err);
+    logError("scrobble", "failed to sync pending scrobble", {
+      songId: item.songId,
+      attempts: item.attempts + 1,
+      error: err,
+    });
     incrementPendingScrobbleAttempts(item.id);
     notifyScrobbleQueueChanged();
     return false;
@@ -96,6 +102,11 @@ export async function syncPendingScrobbles(): Promise<{
         notifyScrobbleQueueChanged();
       } catch (err) {
         console.error(`failed to sync pending scrobble for ${item.songId}:`, err);
+        logError("scrobble", "failed to sync pending scrobble", {
+          songId: item.songId,
+          attempts: item.attempts + 1,
+          error: err,
+        });
         incrementPendingScrobbleAttempts(item.id);
         failed++;
         notifyScrobbleQueueChanged();
@@ -104,6 +115,10 @@ export async function syncPendingScrobbles(): Promise<{
   } finally {
     isSyncing = false;
     notifyScrobbleQueueChanged();
+  }
+
+  if (synced > 0 || failed > 0) {
+    logInfo("scrobble", "pending scrobble sync finished", { synced, failed });
   }
 
   return { synced, failed };

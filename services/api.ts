@@ -8,7 +8,7 @@ import {
   updateSyncProgress,
 } from "@/modules/sync-service";
 import { getCachedCoverArtUri } from "@/services/coverArtCache";
-import { logError } from "@/services/eventLog";
+import { logError, logInfo, logWarning } from "@/services/eventLog";
 import {
   appendSongToPlaylist,
   beginSyncStaging,
@@ -396,6 +396,8 @@ export async function client_app_sync(
   }
 
   notifySyncState(true);
+  const syncStartedAt = Date.now();
+  logInfo("sync", `library sync started (force=${force})`);
   startSyncForegroundService(
     "syncing library",
     "checking for updates...",
@@ -424,6 +426,7 @@ export async function client_app_sync(
         }
       } catch (error) {
         console.error("failed to refresh play stats during sync:", error);
+        logError("sync", "failed to refresh play stats during sync", error);
       }
     }
 
@@ -602,6 +605,10 @@ export async function client_app_sync(
                       `failed to sync tracks for playlist ${pl.id}:`,
                       plErr,
                     );
+                    logError("sync", "failed to sync playlist tracks", {
+                      playlistId: pl.id,
+                      error: plErr,
+                    });
                     copyPlaylistSongsToStaging(pl.id);
                   } finally {
                     completed++;
@@ -618,12 +625,14 @@ export async function client_app_sync(
           }
         } catch (error) {
           console.error("failed to sync playlists:", error);
+          logError("sync", "failed to sync playlists", error);
         }
       }
 
       if (isCancelled) {
         clearSyncStaging();
         stagingActive = false;
+        logWarning("sync", "library sync cancelled");
         const localCounts = getLocalCounts();
         return {
           synced: false,
@@ -666,6 +675,10 @@ export async function client_app_sync(
             await deleteSongFromCache(songId);
           } catch (error) {
             console.error("failed to clean up deleted cached song:", error);
+            logError("sync", "failed to clean up deleted cached song", {
+              songId,
+              error,
+            });
           }
         }
       }
@@ -685,6 +698,7 @@ export async function client_app_sync(
           await refreshCachedCoverArtForAllSongs(artRefreshController.signal);
         } catch (error) {
           console.error("failed to refresh cached cover art:", error);
+          logError("sync", "failed to refresh cached cover art", error);
         } finally {
           artCancelSub.remove();
         }
@@ -693,13 +707,27 @@ export async function client_app_sync(
           await Image.clearDiskCache?.();
         } catch (error) {
           console.error("failed to clear image disk cache:", error);
+          logError("sync", "failed to clear image disk cache", error);
         }
         try {
           await Image.clearMemoryCache?.();
         } catch (error) {
           console.error("failed to clear image memory cache:", error);
+          logError("sync", "failed to clear image memory cache", error);
         }
       }
+
+      logInfo("sync", "library sync completed", {
+        force,
+        durationMs: Date.now() - syncStartedAt,
+        artists: totalArtists,
+        albums: totalAlbums,
+        songs: totalSongs,
+        playlists: totalPlaylists,
+        deletedCachedSongs: Array.isArray(deletedSongIds)
+          ? deletedSongIds.length
+          : 0,
+      });
 
       return {
         synced: true,
@@ -1784,6 +1812,7 @@ export async function refreshPlayStats(): Promise<RefreshPlayStatsResult> {
     };
   } catch (error) {
     console.error("failed to refresh play stats:", error);
+    logError("api", "failed to refresh play stats", error);
     return { refreshed: false };
   }
 }
@@ -1846,6 +1875,7 @@ export async function getArtistInfo(
     };
   } catch (e) {
     console.warn("failed to fetch artist info:", e);
+    logWarning("api", "failed to fetch artist info", { artistId, error: e });
     return null;
   } finally {
     if (timer) clearTimeout(timer);

@@ -20,6 +20,7 @@ import {
   updateSongRating,
   updateSongStarred,
 } from "@/services/db";
+import { logError, logInfo, logWarning } from "@/services/eventLog";
 import type {
   AddToPlaylistMutationPayload,
   MutationPayload,
@@ -251,6 +252,14 @@ async function executeMutation(item: PendingMutation): Promise<void> {
       const { songId, playlistIds } =
         item.payload as AddToPlaylistMutationPayload;
       const result = await addSongToPlaylists(songId, playlistIds);
+      if (result.failed.length > 0 && result.succeeded.length > 0) {
+        logWarning("mutation", "queued addToPlaylist partially failed", {
+          mutationId: item.id,
+          songId,
+          succeeded: result.succeeded.length,
+          failed: result.failed.length,
+        });
+      }
       if (result.failed.length > 0 && result.succeeded.length === 0) {
         throw new Error(
           String(result.failed[0].error || "failed to add to playlists"),
@@ -279,6 +288,12 @@ export async function syncSinglePendingMutation(id: number): Promise<boolean> {
     return true;
   } catch (err) {
     console.error(`failed to sync pending mutation ${item.id}:`, err);
+    logError("mutation", "failed to sync pending mutation", {
+      mutationId: item.id,
+      type: item.type,
+      attempts: item.attempts + 1,
+      error: err,
+    });
     incrementPendingMutationAttempts(item.id);
     notifyMutationQueueChanged();
     return false;
@@ -308,6 +323,12 @@ export async function syncPendingMutations(): Promise<{
         notifyMutationQueueChanged();
       } catch (err) {
         console.error(`failed to sync pending mutation ${item.id}:`, err);
+        logError("mutation", "failed to sync pending mutation", {
+          mutationId: item.id,
+          type: item.type,
+          attempts: item.attempts + 1,
+          error: err,
+        });
         incrementPendingMutationAttempts(item.id);
         failed++;
         notifyMutationQueueChanged();
@@ -316,6 +337,10 @@ export async function syncPendingMutations(): Promise<{
   } finally {
     isSyncing = false;
     notifyMutationQueueChanged();
+  }
+
+  if (synced > 0 || failed > 0) {
+    logInfo("mutation", "pending mutation sync finished", { synced, failed });
   }
 
   return { synced, failed };

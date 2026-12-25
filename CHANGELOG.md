@@ -12,6 +12,7 @@
 - pass optional removal callback through `SongRow` and `SongContextMenuModal` with test coverage.
 - migrate non-secret preferences from secure store into sqlite `sync_meta` with a one-time migration and update backup/settings/auth callers.
 - add sqlite `event_logs` ring buffer, event log service (redaction, global js error handler, formatting, export), viewer screen, settings diagnostics card, and bulk playlist-add failure logging with tests.
+- wire event logging into library sync, api errors, connectivity/failover, offline scrobble and mutation queues, and logout.
 
 ## 2.49.0+101
 

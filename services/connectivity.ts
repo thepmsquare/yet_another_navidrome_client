@@ -18,6 +18,7 @@ import {
   getPendingScrobblesCount,
   setManualOfflineModeSetting,
 } from "@/services/db";
+import { logError, logInfo } from "@/services/eventLog";
 import { syncPendingMutations } from "@/services/mutationQueue";
 import { syncPendingScrobbles } from "@/services/scrobbleQueue";
 import { showSnackbar } from "@/services/snackbar";
@@ -111,6 +112,7 @@ function flushOfflineQueuesIfNeeded(): void {
     if (getPendingScrobblesCount() > 0) {
       void syncPendingScrobbles().catch((err) => {
         console.error("failed to auto-sync pending scrobbles:", err);
+        logError("connectivity", "failed to auto-sync pending scrobbles", err);
       });
     }
   } catch {
@@ -120,6 +122,7 @@ function flushOfflineQueuesIfNeeded(): void {
     if (getPendingMutationsCount() > 0) {
       void syncPendingMutations().catch((err) => {
         console.error("failed to auto-sync pending mutations:", err);
+        logError("connectivity", "failed to auto-sync pending mutations", err);
       });
     }
   } catch {
@@ -135,6 +138,7 @@ async function switchActiveUrlInternal(
   try {
     await switchActiveServerUrl(url, label);
     const targetName = label?.trim() ? label.trim() : url;
+    logInfo("connectivity", "switched active server url", { target: targetName });
     showSnackbar(`switched to ${targetName}`);
   } finally {
     isSwitchingUrlInternally = false;
@@ -177,6 +181,15 @@ function updateState(partial: Partial<ConnectivityState>): void {
   state = nextState;
 
   if (changed) {
+    if (partial.isServerReachable !== undefined) {
+      logInfo(
+        "connectivity",
+        nextState.isServerReachable
+          ? "server reachable"
+          : "server unreachable",
+        { transport: nextState.transport },
+      );
+    }
     listeners.forEach((listener) => {
       try {
         listener(state);
@@ -353,6 +366,7 @@ export function setManualOfflineMode(enabled: boolean): void {
   } catch {
     // ignore if db is unavailable
   }
+  logInfo("connectivity", `manual offline mode ${enabled ? "enabled" : "disabled"}`);
   updateState({ manualOfflineMode: enabled });
   if (enabled) {
     clearRecoveryTimer(true);
