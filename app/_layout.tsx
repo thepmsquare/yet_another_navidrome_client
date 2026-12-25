@@ -22,6 +22,7 @@ import { ConnectivityProvider } from "@/contexts/ConnectivityContext";
 import { PlayerOverlayProvider } from "@/contexts/PlayerOverlayContext";
 import { ping, subscribeAuthState } from "@/services/api";
 import { getSyncMeta, setSyncMeta } from "@/services/db";
+import { installGlobalErrorHandler, logInfo } from "@/services/eventLog";
 import {
   buildPaperFonts,
   FONT_ASSETS,
@@ -62,6 +63,12 @@ export default function RootLayout() {
   const segments = useSegments();
   const colorScheme = useColorScheme();
   const { theme } = useMaterial3Theme();
+
+  useEffect(() => {
+    const uninstallErrorHandler = installGlobalErrorHandler();
+    logInfo("app", "app initialized");
+    return uninstallErrorHandler;
+  }, []);
 
   useEffect(() => {
     return subscribeSnackbar((payload) => {
@@ -312,6 +319,7 @@ export default function RootLayout() {
                   <Stack.Screen name="(auth)" />
                   <Stack.Screen name="album/[id]" />
                   <Stack.Screen name="artist/[id]" />
+                  <Stack.Screen name="event-log" />
                   <Stack.Screen
                     name="player"
                     options={{

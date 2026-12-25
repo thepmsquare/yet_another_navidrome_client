@@ -196,7 +196,7 @@ describe("AddToPlaylistModal", () => {
     });
 
     expect(showSnackbar).toHaveBeenCalledWith(
-      "added to 1 playlist, failed for 1",
+      "added to 1 playlist, failed for 1 (see event log)",
       expect.objectContaining({
         actionLabel: "retry",
         onAction: expect.any(Function),

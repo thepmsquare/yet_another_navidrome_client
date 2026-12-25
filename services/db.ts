@@ -11,6 +11,8 @@ import {
   PendingScrobble,
   DownloadQueueState,
   DownloadQueueStatus,
+  EventLogEntry,
+  EventLogLevel,
   FontFamilyKey,
   LyricsCacheRow,
   LyricsCacheStatus,
@@ -258,6 +260,18 @@ function createInitialSchema(db: SQLite.SQLiteDatabase): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_recent_searches_timestamp ON recent_searches(timestamp DESC);
+
+    CREATE TABLE IF NOT EXISTS event_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      timestamp INTEGER NOT NULL,
+      level TEXT NOT NULL CHECK (level IN ('debug', 'info', 'warning', 'error')),
+      tag TEXT NOT NULL,
+      message TEXT NOT NULL,
+      details TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_event_logs_timestamp ON event_logs(timestamp DESC);
+    CREATE INDEX IF NOT EXISTS idx_event_logs_level ON event_logs(level);
   `);
 }
 
@@ -293,6 +307,21 @@ function createPlaylistSongsTable(db: SQLite.SQLiteDatabase): void {
   `);
 }
 
+function createEventLogsTable(db: SQLite.SQLiteDatabase): void {
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS event_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      timestamp INTEGER NOT NULL,
+      level TEXT NOT NULL CHECK (level IN ('debug', 'info', 'warning', 'error')),
+      tag TEXT NOT NULL,
+      message TEXT NOT NULL,
+      details TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_event_logs_timestamp ON event_logs(timestamp DESC);
+    CREATE INDEX IF NOT EXISTS idx_event_logs_level ON event_logs(level);
+  `);
+}
+
 /**
  * ordered schema migrations. index + 1 is the `PRAGMA user_version` written
  * after the migration succeeds. never reorder or remove an entry; append new
@@ -303,6 +332,7 @@ const SCHEMA_MIGRATIONS: SchemaMigration[] = [
   addPlaylistReadOnlyColumn,
   addPlaylistValidUntilColumn,
   createPlaylistSongsTable,
+  createEventLogsTable,
 ];
 
 /** current schema version, derived from the migration list. */
@@ -2521,5 +2551,91 @@ export function removeRecentSearch(query: string): void {
 export function clearRecentSearches(): void {
   const db = getDb();
   db.runSync("DELETE FROM recent_searches");
+}
+
+export const EVENT_LOG_DEFAULT_MAX_ROWS = 500;
+
+export function insertEventLog(
+  entry: {
+    timestamp: number;
+    level: EventLogLevel;
+    tag: string;
+    message: string;
+    details?: string | null;
+  },
+  maxRows: number = EVENT_LOG_DEFAULT_MAX_ROWS,
+): number {
+  const db = getDb();
+  const result = db.runSync(
+    `INSERT INTO event_logs (timestamp, level, tag, message, details)
+     VALUES (?, ?, ?, ?, ?)`,
+    [
+      entry.timestamp,
+      entry.level,
+      entry.tag,
+      entry.message,
+      entry.details ?? null,
+    ],
+  );
+
+  if (maxRows > 0) {
+    db.runSync(
+      `DELETE FROM event_logs WHERE id NOT IN (
+         SELECT id FROM event_logs ORDER BY timestamp DESC, id DESC LIMIT ?
+       )`,
+      [maxRows],
+    );
+  }
+
+  return Number(result.lastInsertRowId);
+}
+
+export function getEventLogs(options?: {
+  level?: EventLogLevel;
+  search?: string;
+  limit?: number;
+}): EventLogEntry[] {
+  const db = getDb();
+  const clauses: string[] = [];
+  const params: (string | number)[] = [];
+
+  if (options?.level) {
+    clauses.push("level = ?");
+    params.push(options.level);
+  }
+
+  const search = options?.search?.trim();
+  if (search) {
+    const likePattern = `%${search}%`;
+    clauses.push(
+      "(message LIKE ? COLLATE NOCASE OR tag LIKE ? COLLATE NOCASE OR COALESCE(details, '') LIKE ? COLLATE NOCASE)",
+    );
+    params.push(likePattern, likePattern, likePattern);
+  }
+
+  const where = clauses.length > 0 ? ` WHERE ${clauses.join(" AND ")}` : "";
+  const limit = options?.limit ?? EVENT_LOG_DEFAULT_MAX_ROWS;
+  params.push(limit);
+
+  return db.getAllSync<EventLogEntry>(
+    `SELECT id, timestamp, level, tag, message, details
+     FROM event_logs${where}
+     ORDER BY timestamp DESC, id DESC
+     LIMIT ?`,
+    params,
+  );
+}
+
+export function getEventLogsCount(): number {
+  const db = getDb();
+  const row = db.getFirstSync<{ count: number }>(
+    "SELECT COUNT(*) AS count FROM event_logs",
+  );
+  return row?.count ?? 0;
+}
+
+export function clearEventLogs(): void {
+  const db = getDb();
+  db.runSync("DELETE FROM event_logs");
 }
 

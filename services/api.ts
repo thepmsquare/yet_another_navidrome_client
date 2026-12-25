@@ -8,6 +8,7 @@ import {
   updateSyncProgress,
 } from "@/modules/sync-service";
 import { getCachedCoverArtUri } from "@/services/coverArtCache";
+import { logError } from "@/services/eventLog";
 import {
   appendSongToPlaylist,
   beginSyncStaging,
@@ -1212,6 +1213,11 @@ export async function addSongToPlaylists(
         appendSongToPlaylist(playlistId, songId);
         succeeded.push(playlistId);
       } else {
+        logError("api", "addSongToPlaylists item failed", {
+          songId,
+          playlistId,
+          error: outcome.reason,
+        });
         failed.push({ playlistId, error: outcome.reason });
       }
     });

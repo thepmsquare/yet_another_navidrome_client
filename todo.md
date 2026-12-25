@@ -126,7 +126,7 @@ status: `[ ]` todo · `[/]` in progress · `[x]` done
 - [ ] **performance & render optimization** (`eng-3`)
   - **task:** profile list rendering (`getItemLayout`, window size, memoization), tune `expo-image` cache, reduce re-renders from player and download progress, and evaluate virtualized drag-and-drop for `DraggableList` on large playlists (hundreds of tracks) since it currently renders all rows inside a `ScrollView`.
 
-- [ ] **in-app event log viewer & export** (`dbg-1`)
+- [x] **in-app event log viewer & export** (`dbg-1`)
   - **context:** v1 provided a dedicated event log screen (`event_log_page.dart`) displaying timestamped log entries across `debug`, `info`, `warning`, and `error` levels, formatted stack traces, level filtering, and one-tap copy/share to clipboard. currently play vitals only surfaces native crashes and anrs.
   - **task:** maintain a bounded ring buffer of events, network diagnostics, and js errors in sqlite, create an in-app event log viewer screen with search and level filters, allow copying formatted logs to clipboard, and expose "view event log" and "export debug logs" in settings. also log bulk-operation failures (e.g. partial/failed playlist additions) with item details so error snackbars can direct users to logs.
 

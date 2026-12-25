@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -21,6 +21,7 @@ import { DraggableList } from "@/components/DraggableList";
 import { StorageBreakdownSection } from "@/components/StorageBreakdownSection";
 import { useConnectivity } from "@/contexts/ConnectivityContext";
 import { exportBackupToFile } from "@/services/backup";
+import { exportEventLogsToFile } from "@/services/eventLog";
 import {
   addServerUrl,
   getServerConnectionState,
@@ -124,6 +125,7 @@ export default function SettingsScreen() {
   const [homeSections, setHomeSections] = useState<HomeSectionConfig[]>([]);
 
   const [exporting, setExporting] = useState(false);
+  const [exportingLogs, setExportingLogs] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [autoCacheLimitText, setAutoCacheLimitText] = useState(() => {
     const bytes = getAutoCacheMaxBytes();
@@ -555,6 +557,24 @@ export default function SettingsScreen() {
       onConfirm: performExport,
     });
   }
+
+  const handleExportLogs = async () => {
+    if (exportingLogs) return;
+    setExportingLogs(true);
+    try {
+      const res = await exportEventLogsToFile();
+      if (res.success) {
+        showSnackbar("debug logs exported");
+      } else if (!res.cancelled) {
+        showSnackbar(res.error || "failed to export debug logs");
+      }
+    } catch (e) {
+      console.error("failed to export debug logs:", e);
+      showSnackbar("failed to export debug logs");
+    } finally {
+      setExportingLogs(false);
+    }
+  };
 
   return (
     <Surface style={settingsStyles.page}>
@@ -1336,6 +1356,40 @@ export default function SettingsScreen() {
               "online lookups send the track's title, artist, album and duration to lrclib.net."
             }
           </Text>
+        </Surface>
+
+        <Surface
+          elevation={0}
+          style={[
+            settingsStyles.sectionCard,
+            { backgroundColor: theme.colors.surfaceContainerHighest },
+          ]}
+        >
+          <Text variant="titleMedium">diagnostics</Text>
+          <Text
+            variant="bodyMedium"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
+            inspect or export recent events, network diagnostics, and errors
+          </Text>
+          <Button
+            mode="outlined"
+            icon="text-box-search-outline"
+            onPress={() => router.push("/event-log" as Href)}
+            testID="settings-view-event-log"
+          >
+            view event log
+          </Button>
+          <Button
+            mode="outlined"
+            icon="export-variant"
+            onPress={handleExportLogs}
+            loading={exportingLogs}
+            disabled={exportingLogs}
+            testID="settings-export-debug-logs"
+          >
+            export debug logs
+          </Button>
         </Surface>
 
         <Surface

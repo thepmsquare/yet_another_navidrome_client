@@ -5,11 +5,13 @@
 ### user release notes
 
 - add remove from playlist to track context menus while editing a playlist.
+- add in-app event log viewer and debug log export in settings.
 
 ### internal notes
 
 - pass an optional removal callback through `SongRow` and `SongContextMenuModal`, and add coverage for context-menu removal.
 - move `home_sections`, `last_seen_version_code`, `legacy_cache_prompt_dismissed`, `legacy_cache_cleared_bytes`, and `stop_playback_on_task_removed` from `expo-secure-store` into sqlite `sync_meta` via a one-time migration (`services/migration/secureStoreSettings.ts`), updating `app/_layout.tsx`, `services/backup.ts`, `app/(auth)/connect.tsx`, `services/homeSections.ts`, `services/session.ts`, `services/migration/settings.ts`, and tests; add a follow-up todo to evaluate native `SharedPreferences` mirroring for `stop_playback_on_task_removed`.
+- add `event_logs` sqlite ring buffer (`services/db.ts`), `types/eventLog.ts`, `services/eventLog.ts` (secret redaction, global js error handler, formatting, and file export), `app/event-log.tsx` viewer with search, level filters, copy, export, and clear (using `statusBarHeight={0}` on `Appbar.Header`), diagnostics actions in `app/(main)/settings.tsx`, and bulk playlist-add failure logging in `services/api.ts` and `components/AddToPlaylistModal.tsx`, with unit and screen tests.
 
 ## 2.49.0+101
 

@@ -18,6 +18,7 @@ import {
   getPlaylistIdsContainingSong,
 } from "@/services/db";
 import { queueableAddSongToPlaylists } from "@/services/mutationQueue";
+import { logError } from "@/services/eventLog";
 import { showSnackbar } from "@/services/snackbar";
 import { Child, Playlist, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
@@ -47,12 +48,17 @@ function dispatchAddToPlaylists(songId: string, targetIds: string[]): void {
           `failed to add song ${songId} to playlist ${playlistId}:`,
           error,
         );
+        logError("playlist", `failed to add song to playlist`, {
+          songId,
+          playlistId,
+          error,
+        });
       });
       const failedIds = result.failed.map((f) => f.playlistId);
       const msg =
         result.succeeded.length > 0
-          ? `added to ${result.succeeded.length} ${result.succeeded.length === 1 ? "playlist" : "playlists"}, failed for ${result.failed.length}`
-          : "failed to add song to playlists";
+          ? `added to ${result.succeeded.length} ${result.succeeded.length === 1 ? "playlist" : "playlists"}, failed for ${result.failed.length} (see event log)`
+          : "failed to add song to playlists (see event log)";
       showSnackbar(msg, {
         actionLabel: "retry",
         onAction: () => dispatchAddToPlaylists(songId, failedIds),
@@ -60,7 +66,12 @@ function dispatchAddToPlaylists(songId: string, targetIds: string[]): void {
     })
     .catch((err) => {
       console.error("failed to add song to playlists:", err);
-      showSnackbar("failed to add song to playlists", {
+      logError("playlist", "failed to add song to playlists", {
+        songId,
+        playlistIds: targetIds,
+        error: err,
+      });
+      showSnackbar("failed to add song to playlists (see event log)", {
         actionLabel: "retry",
         onAction: () => dispatchAddToPlaylists(songId, targetIds),
       });
