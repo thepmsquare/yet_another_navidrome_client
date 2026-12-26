@@ -63,8 +63,8 @@ export async function createBackupData(): Promise<BackupData> {
       if (Array.isArray(parsed)) {
         homeSections = parsed;
       }
-    } catch {
-      // ignore json error
+    } catch (error) {
+      console.error("failed to parse home_sections during backup export:", error);
     }
   }
   if (!homeSections) {
@@ -82,8 +82,8 @@ export async function createBackupData(): Promise<BackupData> {
       if (Array.isArray(parsed) && parsed.length > 0) {
         serverUrls = parsed;
       }
-    } catch {
-      // ignore json error
+    } catch (error) {
+      console.error("failed to parse serverUrls during backup export:", error);
     }
   }
 

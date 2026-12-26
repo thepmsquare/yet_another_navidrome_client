@@ -35,7 +35,8 @@ export function parseHomeSections(
     });
 
     return sections.length > 0 ? sections : null;
-  } catch {
+  } catch (error) {
+    console.error("failed to parse legacy home sections json:", error);
     return null;
   }
 }

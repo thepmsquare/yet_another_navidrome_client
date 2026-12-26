@@ -115,7 +115,8 @@ const listeners = new Set<FontListener>();
 export function getFontFamily(): FontFamilyKey {
   try {
     return getFontFamilySetting();
-  } catch {
+  } catch (error) {
+    console.error("failed to read font family setting:", error);
     return "system";
   }
 }

@@ -174,7 +174,8 @@ export async function saveSongToFiles(
       if (file.exists) {
         localCachedFile = file;
       }
-    } catch {
+    } catch (err) {
+      console.error("failed to check cached track file for export:", err);
       localCachedFile = null;
     }
   }
@@ -271,8 +272,8 @@ export async function saveSongToFiles(
       if (tempFile.exists) {
         tempFile.delete();
       }
-    } catch {
-      // Ignore temporary file deletion errors
+    } catch (err) {
+      console.error("failed to delete temporary export file:", err);
     }
     if (activeExportControllers.get(songId) === controller) {
       activeExportControllers.delete(songId);

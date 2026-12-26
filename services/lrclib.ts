@@ -241,7 +241,9 @@ export async function fetchOnlineLyricsFromLrclib(
       } else {
         return convertLrclibItem(data);
       }
-    } catch {
+    } catch (err) {
+      console.error("failed to parse lrclib /get response:", err);
+      logWarning("lyrics", "failed to parse lrclib response", err);
       return { kind: "unavailable" };
     }
     // If duration diff > 3s, fall through to search fallback

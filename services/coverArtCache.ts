@@ -48,8 +48,8 @@ export function getCachedCoverArtUri(
         return songCoverFile.uri;
       }
     }
-  } catch {
-    // Return null if filesystem check fails or error occurs
+  } catch (err) {
+    console.error("failed to look up cached cover art:", err);
   }
 
   return null;
@@ -160,14 +160,15 @@ export async function saveCoverArt(
     tempFile.move(destination);
     moved = true;
     return destination.uri;
-  } catch {
+  } catch (err) {
+    console.error("failed to save cover art:", err);
     if (!moved) {
       try {
         if (tempFile.exists) {
           tempFile.delete();
         }
-      } catch {
-        // Ignore deletion error
+      } catch (deleteErr) {
+        console.error("failed to delete temporary cover art file:", deleteErr);
       }
     }
     return null;

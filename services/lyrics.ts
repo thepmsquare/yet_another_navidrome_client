@@ -229,7 +229,8 @@ export function parseCachedRowLyrics(
       ...(typeof row.offsetMs === "number" ? { offsetMs: row.offsetMs } : {}),
       lines,
     };
-  } catch {
+  } catch (err) {
+    console.error("failed to parse cached lyrics json:", err);
     return null;
   }
 }
@@ -316,7 +317,8 @@ async function resolveServerLyrics(
       fetchedAt: now,
     });
     return { lyrics: null, status: "none" };
-  } catch {
+  } catch (err) {
+    console.error("failed to resolve server lyrics:", err);
     return { lyrics: null, status: "none" };
   }
 }
@@ -397,7 +399,8 @@ async function resolveOnlineLyrics(
       });
       return { lyrics: null, status: "none" };
     }
-  } catch {
+  } catch (err) {
+    console.error("failed to resolve online lyrics:", err);
     return { lyrics: null, status: "none" };
   }
 
@@ -546,7 +549,8 @@ export async function fetchLyricsForSong(
   try {
     const rawLyrics = await getLyricsBySongId(songId);
     return selectBestLyrics(rawLyrics);
-  } catch {
+  } catch (err) {
+    console.error("failed to parse cached lyrics json:", err);
     return null;
   }
 }

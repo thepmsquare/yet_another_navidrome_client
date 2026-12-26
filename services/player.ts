@@ -190,7 +190,9 @@ let hasPendingSeek = false;
 let lastQueueEndedAt = 0;
 
 function safeNativeCall(promiseOrVoid: any): Promise<void> {
-  return Promise.resolve(promiseOrVoid).catch(() => {});
+  return Promise.resolve(promiseOrVoid).catch((err) => {
+    console.error("native audio playback call failed:", err);
+  });
 }
 
 function persistCurrentSession(): void {

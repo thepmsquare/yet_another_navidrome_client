@@ -65,8 +65,8 @@ export async function getServerConnectionState(): Promise<ServerConnectionState>
             item.url.trim().length > 0,
         );
       }
-    } catch {
-      // ignore json parse error
+    } catch (error) {
+      console.error("failed to parse stored serverUrls:", error);
     }
   }
 

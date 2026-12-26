@@ -844,13 +844,21 @@ export async function autoCacheSong(songId: string): Promise<void> {
       }
     }
   } catch (error: any) {
+    const isAbort =
+      controller.signal.aborted ||
+      error?.name === "AbortError" ||
+      error?.message?.toLowerCase?.().includes("abort");
+    if (!isAbort) {
+      console.error("failed to auto-cache track:", songId, error);
+      logError("cache", "failed to auto-cache track", { songId, error });
+    }
     // If download was aborted or failed, clean up partial destination file
     try {
       if (destination && destination.exists) {
         destination.delete();
       }
-    } catch {
-      // Ignore file deletion error
+    } catch (deleteErr) {
+      console.error("failed to delete partial auto-cache file:", deleteErr);
     }
   } finally {
     if (activeAutoControllers.get(songId) === controller) {

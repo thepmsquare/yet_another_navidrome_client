@@ -2141,8 +2141,8 @@ export function getPlayerSession(): PersistedPlayerSession | null {
     if (row.originalQueueJson) {
       try {
         originalQueue = JSON.parse(row.originalQueueJson) as Child[];
-      } catch {
-        // fallback to undefined
+      } catch (error) {
+        console.error("failed to parse originalQueueJson:", error);
       }
     }
     return {
@@ -2250,7 +2250,12 @@ export function getPendingMutations(): PendingMutation[] {
     let payload: MutationPayload = {};
     try {
       payload = JSON.parse(r.payload_json) as MutationPayload;
-    } catch {
+    } catch (error) {
+      console.error("failed to parse pending mutation payload_json:", {
+        mutationId: r.id,
+        type: r.type,
+        error,
+      });
       payload = {};
     }
     return {

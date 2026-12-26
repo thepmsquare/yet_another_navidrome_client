@@ -656,8 +656,8 @@ export async function client_app_sync(
           ) {
             effectiveLastScan = undefined;
           }
-        } catch {
-          // keep currentLastScan if post-check fails transiently
+        } catch (err) {
+          console.error("failed to check post-sync scan status:", err);
         }
       }
 
@@ -743,8 +743,8 @@ export async function client_app_sync(
       if (stagingActive) {
         try {
           clearSyncStaging();
-        } catch {
-          // ignore
+        } catch (err) {
+          console.error("failed to clear sync staging tables:", err);
         }
       }
     }
@@ -765,7 +765,8 @@ export async function getCoverArtUrl(
     const restBase = getRestBaseUrl(creds.serverUrl);
     const authQuery = await buildAuthParams(creds);
     return `${restBase}/getCoverArt.view?${authQuery}&id=${encodeURIComponent(id)}&size=${size}`;
-  } catch {
+  } catch (err) {
+    console.error("failed to build cover art url:", err);
     return null;
   }
 }

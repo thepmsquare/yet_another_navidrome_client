@@ -113,14 +113,19 @@ export function syncSleepTimer(): void {
       notifyListeners();
 
       if (remaining <= currentFadeDurationSeconds) {
-        isFadingOut = true;
+        if (!isFadingOut) {
+          isFadingOut = true;
+          logInfo("sleep-timer", "fade-out started", { remainingSeconds: remaining });
+        }
         const fraction =
           currentFadeDurationSeconds > 0
             ? Math.max(0, Math.min(1, remaining / currentFadeDurationSeconds))
             : 0;
         try {
           setNativeVolume(fraction)?.catch?.(() => {});
-        } catch {}
+        } catch {
+          // ignore per-tick volume fade error; restore failures are logged
+        }
       }
 
       if (timerInterval === null) {
@@ -153,14 +158,19 @@ function startTickInterval(): void {
       notifyListeners();
 
       if (remaining <= currentFadeDurationSeconds) {
-        isFadingOut = true;
+        if (!isFadingOut) {
+          isFadingOut = true;
+          logInfo("sleep-timer", "fade-out started", { remainingSeconds: remaining });
+        }
         const fraction =
           currentFadeDurationSeconds > 0
             ? Math.max(0, Math.min(1, remaining / currentFadeDurationSeconds))
             : 0;
         try {
           setNativeVolume(fraction)?.catch?.(() => {});
-        } catch {}
+        } catch {
+          // ignore per-tick volume fade error; restore failures are logged
+        }
       }
     }
   }, 1000);
@@ -249,8 +259,16 @@ export function cancelSleepTimer(): void {
   if (isFadingOut) {
     isFadingOut = false;
     try {
-      setNativeVolume(1.0)?.catch?.(() => {});
-    } catch {}
+      setNativeVolume(1.0)
+        ?.then?.(() => {
+          logInfo("sleep-timer", "fade-out volume restored");
+        })
+        ?.catch?.((err: unknown) => {
+          console.error("failed to restore volume on sleep timer cancel:", err);
+        });
+    } catch (err) {
+      console.error("failed to restore volume on sleep timer cancel:", err);
+    }
   }
   if (currentState.isActive) {
     currentState = {
@@ -259,11 +277,16 @@ export function cancelSleepTimer(): void {
       targetTimestamp: null,
       remainingSeconds: 0,
     };
+    logInfo("sleep-timer", "sleep timer cancelled");
     notifyListeners();
   }
   try {
-    cancelNativeSleepTimer?.()?.catch?.(() => {});
-  } catch {}
+    cancelNativeSleepTimer?.()?.catch?.((err: unknown) => {
+      console.error("failed to cancel native sleep timer:", err);
+    });
+  } catch (err) {
+    console.error("failed to cancel native sleep timer:", err);
+  }
 }
 
 /**

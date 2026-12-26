@@ -16,7 +16,8 @@ export async function isNotificationPermissionGranted(): Promise<boolean> {
       const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
       if (!permission) return true;
       return await PermissionsAndroid.check(permission);
-    } catch {
+    } catch (err) {
+      console.error("failed to check notification permission:", err);
       return false;
     }
   }
@@ -26,7 +27,8 @@ export async function isNotificationPermissionGranted(): Promise<boolean> {
 export function hasPromptedNotificationPermission(): boolean {
   try {
     return getSyncMeta(NOTIF_PERMISSION_PROMPTED_KEY) === "true";
-  } catch {
+  } catch (err) {
+    console.error("failed to read notification permission prompted flag:", err);
     return false;
   }
 }
@@ -34,8 +36,8 @@ export function hasPromptedNotificationPermission(): boolean {
 export function markPromptedNotificationPermission(): void {
   try {
     setSyncMeta(NOTIF_PERMISSION_PROMPTED_KEY, "true");
-  } catch {
-    // ignore
+  } catch (err) {
+    console.error("failed to persist notification permission prompted flag:", err);
   }
 }
 

@@ -96,6 +96,11 @@ function scheduleRecoveryIfNeeded(): void {
     RECOVERY_BACKOFF_STEPS_MS[
       Math.min(recoveryAttempt, RECOVERY_BACKOFF_STEPS_MS.length - 1)
     ];
+  if (recoveryAttempt === 0) {
+    logInfo("connectivity", "starting server reachability retries", {
+      initialDelayMs: delayMs,
+    });
+  }
   recoveryAttempt += 1;
 
   recoveryTimer = setTimeout(() => {
@@ -115,8 +120,8 @@ function flushOfflineQueuesIfNeeded(): void {
         logError("connectivity", "failed to auto-sync pending scrobbles", err);
       });
     }
-  } catch {
-    // ignore if db is unavailable
+  } catch (err) {
+    console.error("failed to flush pending scrobbles on reconnect:", err);
   }
   try {
     if (getPendingMutationsCount() > 0) {
@@ -125,8 +130,8 @@ function flushOfflineQueuesIfNeeded(): void {
         logError("connectivity", "failed to auto-sync pending mutations", err);
       });
     }
-  } catch {
-    // ignore if db is unavailable
+  } catch (err) {
+    console.error("failed to flush pending mutations on reconnect:", err);
   }
 }
 
@@ -290,7 +295,8 @@ export async function checkServerReachability(options?: {
           });
           flushOfflineQueuesIfNeeded();
           return true;
-        } catch {
+        } catch (err) {
+          console.error("unexpected error during reachability check:", err);
           updateState({
             isServerReachable: false,
             activeUrl: currentActiveUrl,
@@ -344,7 +350,8 @@ export async function checkServerReachability(options?: {
         lastCheckedAt: Date.now(),
       });
       return false;
-    } catch {
+    } catch (err) {
+      console.error("unexpected error checking server reachability:", err);
       updateState({
         isServerReachable: false,
         lastCheckedAt: Date.now(),
@@ -363,8 +370,8 @@ export async function checkServerReachability(options?: {
 export function setManualOfflineMode(enabled: boolean): void {
   try {
     setManualOfflineModeSetting(enabled);
-  } catch {
-    // ignore if db is unavailable
+  } catch (err) {
+    console.error("failed to persist manual offline mode setting:", err);
   }
   logInfo("connectivity", `manual offline mode ${enabled ? "enabled" : "disabled"}`);
   updateState({ manualOfflineMode: enabled });

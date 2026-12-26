@@ -85,8 +85,8 @@ function applyStarOptimistic(
     for (const id of ids) {
       try {
         updater(id, starredValue);
-      } catch {
-        // ignore local db errors
+      } catch (err) {
+        console.error("failed to apply optimistic starred update:", err);
       }
     }
   };
@@ -166,8 +166,8 @@ export async function queueableSetRating(
   const targetRating = rating === 0 ? null : rating;
   try {
     updateSongRating(id, targetRating);
-  } catch {
-    // ignore local db errors
+  } catch (err) {
+    console.error("failed to apply optimistic rating update:", err);
   }
 
   const payload: SetRatingMutationPayload = { id, rating };
@@ -201,8 +201,8 @@ export async function queueableAddSongToPlaylists(
   for (const playlistId of uniqueIds) {
     try {
       appendSongToPlaylistLocal(playlistId, songId);
-    } catch {
-      // ignore local db errors
+    } catch (err) {
+      console.error("failed to apply optimistic local db mutation:", err);
     }
   }
 
