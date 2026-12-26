@@ -11,7 +11,8 @@
 
 - pass optional removal callback through `SongRow` and `SongContextMenuModal` with test coverage.
 - migrate non-secret preferences from secure store into sqlite `sync_meta` with a one-time migration and update backup/settings/auth callers.
-- add sqlite `event_logs` ring buffer, event log service (redaction, global js error handler, formatting, export), viewer screen, and settings diagnostics card; wire logging into startup, sync, api errors, connectivity/failover, offline queues, playback, sleep timer, caching, backups, exports, migrations, permissions, lyrics lookups, and logout, with tests.
+- add sqlite `event_logs` ring buffer, event log service (redaction, global js error handler, formatting, export), viewer screen (with bottom nav and mini-player clearance), and settings diagnostics card; wire logging into js services and native audio-playback (drained on cold start and resume), with tests.
+- add incremental migration for `pending_mutations` so existing databases create the table on upgrade.
 - replace silent `catch` blocks across core services with structured logging while keeping high-frequency and expected fallback paths low-noise.
 
 ## 2.49.0+101

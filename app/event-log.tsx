@@ -11,7 +11,9 @@ import {
   Text,
 } from "react-native-paper";
 
+import { AppBottomBar } from "@/components/AppBottomBar";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { usePlayerOverlay } from "@/contexts/PlayerOverlayContext";
 import {
   clearEventLogs,
   exportEventLogsToFile,
@@ -20,6 +22,7 @@ import {
   getEventLogs,
   subscribeEventLogs,
 } from "@/services/eventLog";
+import { usePlayerState } from "@/services/player";
 import { showSnackbar } from "@/services/snackbar";
 import { type EventLogEntry, type EventLogLevel, useAppTheme } from "@/types";
 import { triggerHapticSelection } from "@/utils/haptics";
@@ -43,6 +46,8 @@ function formatEntryTimestamp(timestamp: number): string {
 export default function EventLogScreen() {
   const router = useRouter();
   const theme = useAppTheme();
+  const { miniPlayerHeight } = usePlayerOverlay();
+  const { currentTrack } = usePlayerState();
 
   const [levelFilter, setLevelFilter] = useState<LevelFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -335,7 +340,15 @@ export default function EventLogScreen() {
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
         contentContainerStyle={
-          entries.length === 0 ? styles.emptyContainer : styles.listContent
+          entries.length === 0
+            ? styles.emptyContainer
+            : [
+                styles.listContent,
+                {
+                  paddingBottom:
+                    spacing.xl + (currentTrack ? miniPlayerHeight : 0),
+                },
+              ]
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
@@ -360,6 +373,8 @@ export default function EventLogScreen() {
         onCancel={() => setClearDialogVisible(false)}
         onConfirm={handleClearConfirm}
       />
+
+      <AppBottomBar activeTab="settings" />
     </Surface>
   );
 }

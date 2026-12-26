@@ -3,6 +3,10 @@ import * as Clipboard from "expo-clipboard";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import renderer, { act } from "react-test-renderer";
 
+jest.mock("@/components/AppBottomBar", () => ({
+  AppBottomBar: () => null,
+}));
+
 jest.mock("@/components/ConfirmDialog", () => ({
   ConfirmDialog: () => null,
 }));
@@ -22,6 +26,10 @@ jest.mock("expo-clipboard", () => ({
 
 jest.mock("@/services/snackbar", () => ({
   showSnackbar: jest.fn(),
+}));
+
+jest.mock("@/services/player", () => ({
+  usePlayerState: () => ({ currentTrack: null }),
 }));
 
 jest.mock("@/utils/haptics", () => ({

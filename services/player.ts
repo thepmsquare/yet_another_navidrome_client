@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, Image } from "react-native";
 
-import { logError, logInfo } from "@/services/eventLog";
+import { logError, logEvent, logInfo } from "@/services/eventLog";
 
 import {
   addMediaItemTransitionListener,
@@ -15,9 +15,11 @@ import {
   addTrackEndedListener,
   clearCompletedTracks,
   clearPendingAutoCacheTracks,
+  clearPendingNativeLogs,
   clearPlaylist,
   getCompletedTracks,
   getPendingAutoCacheTracks,
+  getPendingNativeLogs,
   getPlaybackStatus,
   getPlaylistState,
   loadTrack,
@@ -333,6 +335,7 @@ export async function hydratePlayerSession(): Promise<void> {
     // ignore
   }
 
+  await drainPendingNativeLogs();
   await drainCompletedTracks();
 
   try {
@@ -650,6 +653,36 @@ async function reconcilePendingAutoCache(contextLabel: string): Promise<void> {
   }
 }
 
+async function drainPendingNativeLogs(): Promise<void> {
+  if (typeof getPendingNativeLogs !== "function") return;
+  try {
+    const entries = await safeNativeCall(getPendingNativeLogs());
+    if (Array.isArray(entries) && entries.length > 0) {
+      if (typeof clearPendingNativeLogs === "function") {
+        await safeNativeCall(clearPendingNativeLogs());
+      }
+      for (const entry of entries) {
+        if (!entry || typeof entry.message !== "string") continue;
+        const level =
+          entry.level === "debug" ||
+          entry.level === "info" ||
+          entry.level === "warning" ||
+          entry.level === "error"
+            ? entry.level
+            : "info";
+        logEvent(
+          level,
+          typeof entry.tag === "string" && entry.tag ? entry.tag : "native-player",
+          entry.message,
+          entry.details,
+        );
+      }
+    }
+  } catch (err) {
+    console.error("failed to drain pending native logs:", err);
+  }
+}
+
 async function drainCompletedTracks(): Promise<void> {
   try {
     const completed = await safeNativeCall(getCompletedTracks());
@@ -753,7 +786,8 @@ function ensureListenersInitialized(): void {
           await hydratePlayerSession();
         }
 
-        // 1. Process any natively completed tracks recorded by AudioPlaybackService
+        // 1. Process any natively completed tracks & buffered logs from AudioPlaybackService
+        await drainPendingNativeLogs();
         await drainCompletedTracks();
 
         const playlistState = await getPlaylistState();

@@ -183,10 +183,11 @@ function updateState(partial: Partial<ConnectivityState>): void {
     nextState.activeUrl !== state.activeUrl ||
     nextState.lastCheckedAt !== state.lastCheckedAt;
 
+  const prevReachable = state.isServerReachable;
   state = nextState;
 
   if (changed) {
-    if (partial.isServerReachable !== undefined) {
+    if (nextState.isServerReachable !== prevReachable) {
       logInfo(
         "connectivity",
         nextState.isServerReachable

@@ -436,6 +436,10 @@ export async function client_app_sync(
 
     if (!force && scanStatus.scanning && lastSyncedAt) {
       const localCounts = getLocalCounts();
+      logInfo("sync", "library sync skipped (server scan in progress)", {
+        durationMs: Date.now() - syncStartedAt,
+        playStatsRefreshed,
+      });
       return {
         synced: false,
         playStatsRefreshed,
@@ -455,6 +459,10 @@ export async function client_app_sync(
       storedLastScan === currentLastScan
     ) {
       const localCounts = getLocalCounts();
+      logInfo("sync", "library sync skipped (up to date)", {
+        durationMs: Date.now() - syncStartedAt,
+        playStatsRefreshed,
+      });
       return {
         synced: false,
         playStatsRefreshed,

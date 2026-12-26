@@ -322,6 +322,19 @@ function createEventLogsTable(db: SQLite.SQLiteDatabase): void {
   `);
 }
 
+function createPendingMutationsTable(db: SQLite.SQLiteDatabase): void {
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS pending_mutations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_pending_mutations_created ON pending_mutations(created_at);
+  `);
+}
+
 /**
  * ordered schema migrations. index + 1 is the `PRAGMA user_version` written
  * after the migration succeeds. never reorder or remove an entry; append new
@@ -333,6 +346,7 @@ const SCHEMA_MIGRATIONS: SchemaMigration[] = [
   addPlaylistValidUntilColumn,
   createPlaylistSongsTable,
   createEventLogsTable,
+  createPendingMutationsTable,
 ];
 
 /** current schema version, derived from the migration list. */

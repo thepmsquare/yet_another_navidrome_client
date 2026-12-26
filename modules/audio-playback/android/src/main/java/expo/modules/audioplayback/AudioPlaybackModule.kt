@@ -720,6 +720,31 @@ class AudioPlaybackModule : Module() {
       }
     }
 
+    AsyncFunction("getPendingNativeLogs") { promise: Promise ->
+      mainHandler.post {
+        try {
+          val s = getOrFindService()
+          promise.resolve(s?.getPendingNativeLogs() ?: emptyList<Map<String, Any>>())
+        } catch (e: Exception) {
+          android.util.Log.e(TAG, "Error getting pending native logs: ${e.message}", e)
+          promise.resolve(emptyList<Map<String, Any>>())
+        }
+      }
+    }
+
+    AsyncFunction("clearPendingNativeLogs") { promise: Promise ->
+      mainHandler.post {
+        try {
+          val s = getOrFindService()
+          s?.clearPendingNativeLogs()
+          promise.resolve(null)
+        } catch (e: Exception) {
+          android.util.Log.e(TAG, "Error clearing pending native logs: ${e.message}", e)
+          promise.resolve(null)
+        }
+      }
+    }
+
     AsyncFunction("setAutoCacheEnabled") { enabled: Boolean, promise: Promise ->
       mainHandler.post {
         try {

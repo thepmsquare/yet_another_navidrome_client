@@ -101,6 +101,8 @@ declare class AudioPlaybackNativeModule extends NativeModule<AudioPlaybackEvents
   clearCompletedTracks(): Promise<void>;
   getPendingAutoCacheTracks(): Promise<PendingAutoCacheTrackInfo[]>;
   clearPendingAutoCacheTracks(): Promise<void>;
+  getPendingNativeLogs(): Promise<NativeEventLogEntry[]>;
+  clearPendingNativeLogs(): Promise<void>;
   setAutoCacheEnabled(enabled: boolean): Promise<void>;
   setDownloadWifiOnly(wifiOnly: boolean): Promise<void>;
   setSleepTimer(durationMs: number): Promise<void>;
@@ -354,6 +356,24 @@ export async function getSleepTimerRemainingSeconds(): Promise<number> {
 export function addSleepTimerExpiredListener(listener: () => void) {
   if (!AudioPlayback) return { remove: () => {} };
   return AudioPlayback.addListener("onSleepTimerExpired", listener);
+}
+
+export interface NativeEventLogEntry {
+  timestamp: number;
+  level: "debug" | "info" | "warning" | "error";
+  tag: string;
+  message: string;
+  details?: string;
+}
+
+export async function getPendingNativeLogs(): Promise<NativeEventLogEntry[]> {
+  if (!AudioPlayback) return [];
+  return await AudioPlayback.getPendingNativeLogs();
+}
+
+export async function clearPendingNativeLogs(): Promise<void> {
+  if (!AudioPlayback) return;
+  await AudioPlayback.clearPendingNativeLogs();
 }
 
 export async function getPendingAutoCacheTracks(): Promise<PendingAutoCacheTrackInfo[]> {

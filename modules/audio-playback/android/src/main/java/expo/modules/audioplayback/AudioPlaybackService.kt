@@ -125,6 +125,31 @@ class AudioPlaybackService : MediaSessionService() {
   private var lastActiveMediaIndex: Int = -1
   private val completedTracks = java.util.Collections.synchronizedList(mutableListOf<Map<String, Any>>())
   private val pendingAutoCacheTracks = java.util.Collections.synchronizedList(mutableListOf<Map<String, Any>>())
+  private val pendingNativeLogs = java.util.Collections.synchronizedList(mutableListOf<Map<String, Any>>())
+  private val maxPendingNativeLogs = 100
+
+  private fun recordNativeLog(
+    level: String,
+    tag: String,
+    message: String,
+    details: String? = null
+  ) {
+    val entry = mutableMapOf<String, Any>(
+      "timestamp" to System.currentTimeMillis(),
+      "level" to level,
+      "tag" to tag,
+      "message" to message
+    )
+    if (!details.isNullOrEmpty()) {
+      entry["details"] = details
+    }
+    synchronized(pendingNativeLogs) {
+      pendingNativeLogs.add(entry)
+      while (pendingNativeLogs.size > maxPendingNativeLogs) {
+        pendingNativeLogs.removeAt(0)
+      }
+    }
+  }
   private val mediaStreamUrls = java.util.Collections.synchronizedMap(mutableMapOf<String, String>())
   private val mediaSuffixes = java.util.Collections.synchronizedMap(mutableMapOf<String, String>())
   private val mediaArtworkUrls = java.util.Collections.synchronizedMap(mutableMapOf<String, String>())
@@ -248,7 +273,9 @@ class AudioPlaybackService : MediaSessionService() {
 
   override fun onTaskRemoved(rootIntent: Intent?) {
     super.onTaskRemoved(rootIntent)
-    if (shouldStopOnAppDismissed()) {
+    val shouldStop = shouldStopOnAppDismissed()
+    recordNativeLog("info", "native-player", if (shouldStop) "task removed: stopping playback" else "task removed: keeping playback alive")
+    if (shouldStop) {
       stopProgressUpdates()
       val p = player
       p?.stop()
@@ -258,6 +285,7 @@ class AudioPlaybackService : MediaSessionService() {
   }
 
   override fun onDestroy() {
+    recordNativeLog("info", "native-player", "playback service destroyed")
     cancelSleepTimerInternal()
     stopProgressUpdates()
     scope.coroutineContext[Job]?.cancel()
@@ -421,8 +449,41 @@ class AudioPlaybackService : MediaSessionService() {
         }
       }
 
+      override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (!playWhenReady) {
+          val reasonLabel = when (reason) {
+            Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "audio_becoming_noisy"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "audio_focus_loss"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "end_of_media_item"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "remote"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "user_request"
+            else -> "reason_$reason"
+          }
+          if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+            recordNativeLog("info", "native-player", "playback paused", reasonLabel)
+          }
+        }
+      }
+
+      override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+        if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) {
+          val label = when (playbackSuppressionReason) {
+            Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS -> "transient_audio_focus_loss"
+            Player.PLAYBACK_SUPPRESSION_REASON_UNSUITABLE_AUDIO_ROUTE -> "unsuitable_audio_route"
+            else -> "reason_$playbackSuppressionReason"
+          }
+          recordNativeLog("info", "native-player", "playback suppressed", label)
+        }
+      }
+
       override fun onPlayerError(error: PlaybackException) {
         android.util.Log.e(TAG, "Playback error: ${error.errorCodeName}", error)
+        recordNativeLog(
+          "error",
+          "native-player",
+          "playback error: ${error.errorCodeName}",
+          error.message
+        )
         eventListener?.onPlaybackError(
           error.errorCodeName,
           error.message ?: "Playback error occurred"
@@ -927,6 +988,18 @@ class AudioPlaybackService : MediaSessionService() {
     }
   }
 
+  fun getPendingNativeLogs(): List<Map<String, Any>> {
+    return synchronized(pendingNativeLogs) {
+      pendingNativeLogs.toList()
+    }
+  }
+
+  fun clearPendingNativeLogs() {
+    synchronized(pendingNativeLogs) {
+      pendingNativeLogs.clear()
+    }
+  }
+
   fun setAutoCacheEnabled(enabled: Boolean) {
     val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     prefs.edit().putBoolean(PREF_AUTO_CACHE_ENABLED, enabled).apply()
@@ -1051,6 +1124,7 @@ class AudioPlaybackService : MediaSessionService() {
         }
       } catch (e: Exception) {
         android.util.Log.w(TAG, "Native cover art auto-cache error for $mediaId: ${e.message}")
+        recordNativeLog("warning", "native-cache", "cover art auto-cache failed", "$mediaId: ${e.message}")
         try {
           tempFile?.delete()
         } catch (_: Exception) {}
@@ -1328,9 +1402,11 @@ class AudioPlaybackService : MediaSessionService() {
             )
           } catch (e2: Exception) {
             android.util.Log.e(TAG, "Failed to schedule alarm: ${e2.message}", e2)
+            recordNativeLog("error", "native-sleep-timer", "failed to schedule fallback alarm", e2.message)
           }
         } catch (e: Exception) {
           android.util.Log.e(TAG, "Failed to schedule sleep timer alarm: ${e.message}", e)
+          recordNativeLog("error", "native-sleep-timer", "failed to schedule sleep timer alarm", e.message)
         }
       }
     }
@@ -1367,6 +1443,7 @@ class AudioPlaybackService : MediaSessionService() {
   fun handleSleepTimerExpired() {
     mainHandler.post {
       if (!isSleepTimerActive) return@post
+      recordNativeLog("info", "native-sleep-timer", "sleep timer expired")
       cancelSleepTimerInternal()
       stopPlayback()
       eventListener?.onSleepTimerExpired()
