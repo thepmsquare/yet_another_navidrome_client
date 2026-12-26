@@ -22,6 +22,7 @@ import {
   getCachedCoverArtUri,
   saveCoverArt,
 } from "@/services/coverArtCache";
+import { logError, logInfo, logWarning } from "@/services/eventLog";
 import { ARTWORK_SIZE_LARGE } from "@/utils/constants";
 import {
   deleteAutoSongCacheEntries,
@@ -184,6 +185,10 @@ async function cacheSongCoverArt(
       : await saveCoverArt(coverArtId, coverUrl, signal);
   } catch (error) {
     console.warn("failed to cache cover art for song:", song.id, error);
+    logWarning("cache", "failed to cache cover art for track", {
+      songId: song.id,
+      error,
+    });
     return null;
   }
 }
@@ -235,6 +240,9 @@ export async function refreshCachedCoverArtForAllSongs(
 
   if (failedCount > 0) {
     console.warn(`failed to refresh ${failedCount} cached cover art item(s)`);
+    logWarning("cache", "failed to refresh cached cover art items", {
+      failedCount,
+    });
   }
 }
 
@@ -784,6 +792,7 @@ export async function autoCacheSong(songId: string): Promise<void> {
           }
         } catch (e) {
           console.error("failed to delete evicted auto-cache file:", e);
+          logError("cache", "failed to delete evicted auto-cache file", e);
         }
         const victimSong = getSongById(victim.songId);
         const victimCoverId = victimSong?.coverArt || victimSong?.albumId || victimSong?.id;
@@ -889,6 +898,7 @@ export async function reconcileNativeAutoCache(
                 if (victimFile.exists) victimFile.delete();
               } catch (e) {
                 console.error("failed to delete evicted auto-cache file:", e);
+          logError("cache", "failed to delete evicted auto-cache file", e);
               }
               const victimSong = getSongById(victim.songId);
               const victimCoverId = victimSong?.coverArt || victimSong?.albumId || victimSong?.id;
@@ -930,6 +940,10 @@ export async function reconcileNativeAutoCache(
         }
       } catch (err) {
         console.error("failed to reconcile native auto-cached file:", err);
+        logError("cache", "failed to reconcile native auto-cached file", {
+          songId,
+          error: err,
+        });
       }
     }
 
@@ -938,6 +952,10 @@ export async function reconcileNativeAutoCache(
       await autoCacheSong(songId);
     } catch (err) {
       console.error("failed fallback auto-cache for track:", songId, err);
+      logError("cache", "failed fallback auto-cache for track", {
+        songId,
+        error: err,
+      });
     }
   }
 
@@ -1120,12 +1138,25 @@ export function sweepStaleTempFiles(
             deletedCount++;
           } catch (e) {
             console.error(`failed to delete stale temp file ${fileName}:`, e);
+            logError("cache", "failed to delete stale temp file", {
+              dirName,
+              fileName,
+              error: e,
+            });
           }
         }
       }
     } catch (e) {
       console.error(`failed to sweep stale temp files in ${dirName}:`, e);
+      logError("cache", "failed to sweep stale temp files", {
+        dirName,
+        error: e,
+      });
     }
+  }
+
+  if (deletedCount > 0) {
+    logInfo("cache", "swept stale temp files", { deletedCount });
   }
 
   return deletedCount;

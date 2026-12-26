@@ -11,6 +11,7 @@ import {
   refreshPlayStats,
   subscribeSyncState,
 } from "@/services/api";
+import { logError } from "@/services/eventLog";
 
 let lastAutoRefreshTime = 0;
 let isAutoRefreshInFlight = false;
@@ -47,6 +48,7 @@ export async function triggerAutoPlayStatsRefresh(): Promise<void> {
   } catch (error) {
     // Failures are silent
     console.error("failed to auto refresh play stats:", error);
+    logError("sync", "failed to auto refresh play stats", error);
   } finally {
     isAutoRefreshInFlight = false;
   }
@@ -80,6 +82,7 @@ export async function triggerAutoSync(): Promise<void> {
     lastAutoSyncTime = Date.now();
   } catch (error) {
     console.error("failed to auto sync:", error);
+    logError("sync", "failed to auto sync", error);
   } finally {
     isAutoSyncInFlight = false;
   }

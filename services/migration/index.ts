@@ -1,3 +1,4 @@
+import { logError, logInfo } from "@/services/eventLog";
 import {
   migrateLegacyCredentials,
   type CredentialMigrationResult,
@@ -47,6 +48,12 @@ export async function runLegacyMigration(): Promise<LegacyMigrationResult> {
           ? settings.error
           : undefined;
 
+    logError("migration", "legacy migration failed", {
+      credentialsStatus: credentials.status,
+      settingsStatus: settings.status,
+      error,
+    });
+
     return {
       status: "failed",
       error,
@@ -59,8 +66,14 @@ export async function runLegacyMigration(): Promise<LegacyMigrationResult> {
     await markMigrationComplete();
   } catch (error) {
     console.error("failed to mark legacy migration complete:", error);
+    logError("migration", "failed to mark legacy migration complete", error);
     return { status: "failed", error, credentials, settings };
   }
+
+  logInfo("migration", "legacy migration completed", {
+    credentialsStatus: credentials.status,
+    settingsStatus: settings.status,
+  });
 
   return { status: "migrated", credentials, settings };
 }

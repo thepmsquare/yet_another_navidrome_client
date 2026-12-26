@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { AppState, Image } from "react-native";
 
+import { logError, logInfo } from "@/services/eventLog";
+
 import {
   addMediaItemTransitionListener,
   addNextTrackListener,
@@ -208,6 +210,7 @@ function persistCurrentSession(): void {
     });
   } catch (err) {
     console.error("failed to persist player session:", err);
+    logError("player", "failed to persist player session", err);
   }
 }
 
@@ -304,6 +307,7 @@ export async function hydratePlayerSession(): Promise<void> {
     }
   } catch (err) {
     console.error("failed to hydrate player session:", err);
+    logError("player", "failed to hydrate player session", err);
   }
 
   try {
@@ -477,6 +481,7 @@ export async function retryCurrentStream(): Promise<boolean> {
 
   currentStreamError = null;
   notifyStateChanged();
+  logInfo("player", "retrying interrupted stream", { songId: currentTrack.id });
   await switchToRemoteStream(currentTrack.id, true);
   return true;
 }
@@ -486,6 +491,7 @@ export async function skipToNextCachedTrack(): Promise<boolean> {
   if (nextIdx === -1) return false;
   currentStreamError = null;
   notifyStateChanged();
+  logInfo("player", "skipping to next cached track", { index: nextIdx });
   await playTrackAtIndex(nextIdx);
   return true;
 }
@@ -538,6 +544,7 @@ async function switchToRemoteStream(
     return true;
   } catch (error) {
     console.error("failed to switch to remote stream:", error);
+    logError("player", "failed to switch to remote stream", { songId, error });
     handleNetworkOrOfflineError(error);
     return false;
   }
@@ -938,6 +945,12 @@ function ensureListenersInitialized(): void {
 
   addPlaybackErrorListener(async (error) => {
     console.error("playback error:", error.errorCode, error.message);
+    logError("player", "playback error", {
+      songId: currentTrack?.id ?? null,
+      isFromCache: currentPlaybackSource?.isFromCache ?? false,
+      errorCode: error.errorCode,
+      message: error.message,
+    });
     // If an error occurred while playing a track loaded from the local cache,
     // seamlessly recover by switching to the remote stream url
     if (
@@ -945,6 +958,9 @@ function ensureListenersInitialized(): void {
       currentPlaybackSource?.songId === currentTrack.id &&
       currentPlaybackSource.isFromCache
     ) {
+      logInfo("player", "falling back from cached file to remote stream", {
+        songId: currentTrack.id,
+      });
       await switchToRemoteStream(currentTrack.id);
       return;
     }

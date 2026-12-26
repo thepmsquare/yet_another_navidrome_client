@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 
 import { getSongById } from "@/services/db";
+import { logError } from "@/services/eventLog";
 import {
   ARTWORK_SIZE_LARGE,
   ARTWORK_SIZE_NATIVE,
@@ -183,6 +184,10 @@ export function deleteCachedCoverArt(coverArtId: string): void {
     }
   } catch (e) {
     console.error("failed to delete cached cover art:", e);
+    logError("cover-art", "failed to delete cached cover art", {
+      coverArtId,
+      error: e,
+    });
   }
 }
 
@@ -194,6 +199,7 @@ export function clearAllCachedCoverArt(): void {
     }
   } catch (e) {
     console.error("failed to clear cover art cache directory:", e);
+    logError("cover-art", "failed to clear cover art cache directory", e);
   }
 }
 

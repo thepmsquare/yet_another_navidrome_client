@@ -1,5 +1,7 @@
 import { Alert, PermissionsAndroid, Platform } from "react-native";
 
+import { logWarning } from "@/services/eventLog";
+
 import { getSyncMeta, setSyncMeta } from "@/services/db";
 
 const NOTIF_PERMISSION_PROMPTED_KEY = "notif_permission_prompted";
@@ -81,6 +83,7 @@ export async function requestDownloadNotificationPermission(): Promise<boolean> 
               resolve(result === PermissionsAndroid.RESULTS.GRANTED);
             } catch (err) {
               console.warn("failed to request post_notifications permission:", err);
+              logWarning("permissions", "failed to request notification permission", err);
               resolve(false);
             }
           },

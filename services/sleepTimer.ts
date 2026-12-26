@@ -5,6 +5,7 @@ import {
   setSleepTimer as setNativeSleepTimer,
   setVolume as setNativeVolume,
 } from "@/modules/audio-playback";
+import { logError, logInfo } from "@/services/eventLog";
 
 export const SLEEP_TIMER_FADE_DURATION_SECONDS = 30;
 
@@ -74,9 +75,10 @@ function triggerTimerExpired(): void {
   } catch {}
 
   if (pauseExecutor) {
-    pauseExecutor().catch((err) =>
-      console.error("failed to pause playback on sleep timer expiry:", err),
-    );
+    pauseExecutor().catch((err) => {
+      console.error("failed to pause playback on sleep timer expiry:", err);
+      logError("sleep-timer", "failed to pause playback on timer expiry", err);
+    });
   }
 }
 
@@ -214,11 +216,14 @@ export function setDurationTimer(minutes: number): void {
   try {
     setNativeSleepTimer(durationMs)?.catch?.((err: any) => {
       console.error("failed to set native sleep timer:", err);
+      logError("sleep-timer", "failed to set native sleep timer", err);
     });
   } catch (err) {
     console.error("failed to schedule native sleep timer:", err);
+    logError("sleep-timer", "failed to schedule native sleep timer", err);
   }
 
+  logInfo("sleep-timer", "duration sleep timer set", { minutes });
   startTickInterval();
 }
 
@@ -235,6 +240,7 @@ export function setEndOfTrackTimer(): void {
     targetTimestamp: null,
     remainingSeconds: 0,
   };
+  logInfo("sleep-timer", "end-of-track sleep timer set");
   notifyListeners();
 }
 

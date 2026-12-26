@@ -10,6 +10,7 @@ import {
   type SystemStorageStats,
 } from "@/modules/storage-stats";
 import { getAllSongCacheEntries } from "@/services/db";
+import { logWarning } from "@/services/eventLog";
 
 export interface StorageBreakdownCategory {
   id:
@@ -212,6 +213,11 @@ export async function measureStorageBreakdown(): Promise<StorageBreakdownSnapsho
       console.warn(
         `[storageBreakdown] negative residual (${rawResidualBytes} bytes): system dataBytes=${measurement.systemStats.dataBytes}, measuredSum=${measuredSum}`,
       );
+      logWarning("storage", "negative storage residual measured", {
+        rawResidualBytes,
+        systemDataBytes: measurement.systemStats.dataBytes,
+        measuredSum,
+      });
     }
     categories.push({
       id: "others",

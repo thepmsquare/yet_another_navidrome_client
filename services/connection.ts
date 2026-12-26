@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 
 import { ping } from "@/services/api";
+import { logInfo } from "@/services/eventLog";
 
 import type { ServerUrlItem } from "@/types/auth";
 
@@ -122,6 +123,7 @@ export async function addServerUrl(
 
   await SecureStore.setItemAsync("serverUrls", JSON.stringify(updated));
   notifyServerConnectionChange();
+  logInfo("connection", "added alternate server url");
   return updated;
 }
 
@@ -137,6 +139,7 @@ export async function removeServerUrl(url: string): Promise<ServerUrlItem[]> {
   const updated = state.serverUrls.filter((item) => item.url !== url);
   await SecureStore.setItemAsync("serverUrls", JSON.stringify(updated));
   notifyServerConnectionChange();
+  logInfo("connection", "removed alternate server url");
   return updated;
 }
 

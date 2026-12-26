@@ -1,3 +1,4 @@
+import { logWarning } from "@/services/eventLog";
 import {
   LyricsTrackMetadata,
   NormalizedLyrics,
@@ -222,7 +223,8 @@ export async function fetchOnlineLyricsFromLrclib(
       },
       signal: controller.signal,
     });
-  } catch {
+  } catch (err) {
+    logWarning("lyrics", "lrclib lookup unavailable", err);
     return { kind: "unavailable" };
   } finally {
     clearTimeout(timer);
@@ -268,7 +270,8 @@ export async function fetchOnlineLyricsFromLrclib(
       },
       signal: searchController.signal,
     });
-  } catch {
+  } catch (err) {
+    logWarning("lyrics", "lrclib lookup unavailable", err);
     return { kind: "unavailable" };
   } finally {
     clearTimeout(searchTimer);
@@ -281,7 +284,8 @@ export async function fetchOnlineLyricsFromLrclib(
   let searchData: LrclibResponse[];
   try {
     searchData = (await searchResponse.json()) as LrclibResponse[];
-  } catch {
+  } catch (err) {
+    logWarning("lyrics", "lrclib lookup unavailable", err);
     return { kind: "unavailable" };
   }
 

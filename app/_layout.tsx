@@ -22,7 +22,7 @@ import { ConnectivityProvider } from "@/contexts/ConnectivityContext";
 import { PlayerOverlayProvider } from "@/contexts/PlayerOverlayContext";
 import { ping, subscribeAuthState } from "@/services/api";
 import { getSyncMeta, setSyncMeta } from "@/services/db";
-import { installGlobalErrorHandler, logInfo } from "@/services/eventLog";
+import { installGlobalErrorHandler, logError, logInfo, logWarning } from "@/services/eventLog";
 import {
   buildPaperFonts,
   FONT_ASSETS,
@@ -111,6 +111,7 @@ export default function RootLayout() {
             }
           } catch (e) {
             console.warn("failed to fetch Navidrome server version:", e);
+            logWarning("app", "failed to fetch navidrome server version", e);
           }
         }
 
@@ -126,6 +127,7 @@ export default function RootLayout() {
         }
       } catch (e) {
         console.error("failed to check token:", e);
+        logError("auth", "failed to check stored session", e);
       } finally {
         setIsLoading(false);
       }
@@ -139,6 +141,10 @@ export default function RootLayout() {
           const prevCode = parseInt(lastSeen, 10);
           if (!isNaN(prevCode) && APP_VERSION_CODE > prevCode) {
             setShowWhatsNew(true);
+            logInfo("app", "app version updated", {
+              fromVersionCode: prevCode,
+              toVersionCode: APP_VERSION_CODE,
+            });
           }
         } else if (serverUrl) {
           // Existing logged-in user updating to a newer build
@@ -164,6 +170,7 @@ export default function RootLayout() {
         }
       } catch (e) {
         console.error("failed to run legacy migration:", e);
+        logError("migration", "failed to run legacy migration", e);
       }
 
       // one-time move of non-secret settings from secure store into sqlite
@@ -173,6 +180,7 @@ export default function RootLayout() {
         await migrateSecureStoreSettingsToSyncMeta();
       } catch (e) {
         console.error("failed to migrate non-secret settings:", e);
+        logError("migration", "failed to migrate non-secret settings", e);
       }
 
       await Promise.all([checkToken(), checkVersionCodeUpdate()]);
@@ -184,12 +192,14 @@ export default function RootLayout() {
       sweepStaleTempFiles();
     } catch (e) {
       console.error("failed to sweep stale temp files:", e);
+      logError("cache", "failed to sweep stale temp files", e);
     }
 
     try {
       resumePendingDownloadsAfterRestart();
     } catch (e) {
       console.error("failed to resume pending downloads after restart:", e);
+      logError("cache", "failed to resume pending downloads after restart", e);
     }
 
     const unsubscribe = subscribeAuthState((loggedIn) => {

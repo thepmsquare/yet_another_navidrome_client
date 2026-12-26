@@ -15,6 +15,7 @@ import {
   getScrobbleMinPercent,
   getSyncMeta,
 } from "@/services/db";
+import { logError, logInfo } from "@/services/eventLog";
 import {
   FONT_FAMILY_OPTIONS,
   getFontFamily,
@@ -145,6 +146,7 @@ export async function exportBackupToFile(): Promise<ExportResult> {
         "application/json",
       );
       file.write(jsonString);
+      logInfo("backup", "profile backup exported");
       return { success: true };
     }
 
@@ -158,6 +160,7 @@ export async function exportBackupToFile(): Promise<ExportResult> {
       return { success: false, cancelled: true };
     }
     console.error("failed to export backup:", error);
+    logError("backup", "failed to export profile backup", error);
     return {
       success: false,
       error: error?.message || "export failed",

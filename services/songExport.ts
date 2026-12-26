@@ -2,6 +2,7 @@ import { Directory, File, Paths } from "expo-file-system";
 
 import { getSongDownloadUrl } from "@/services/api";
 import { getSongById, getSongCacheEntry } from "@/services/db";
+import { logError, logInfo } from "@/services/eventLog";
 import { Child } from "@/types";
 
 export interface SongExportResult {
@@ -148,6 +149,7 @@ export async function saveSongToFiles(
       return { success: false, cancelled: true };
     }
     console.error("directory picker error:", pickerError);
+    logError("export", "directory picker failed during track export", pickerError);
     return {
       success: false,
       error: pickerError?.message || "failed to select folder",
@@ -189,12 +191,17 @@ export async function saveSongToFiles(
       notifySongExportProgress(songId, 1);
       onProgress?.(1);
 
+      logInfo("export", "exported cached track to files", { songId });
       return { success: true, fileName };
     } catch (copyError: any) {
       if (controller.signal.aborted) {
         return { success: false, cancelled: true };
       }
       console.error("failed to copy cached song to files:", copyError);
+      logError("export", "failed to copy cached track to files", {
+        songId,
+        error: copyError,
+      });
       return {
         success: false,
         error: copyError?.message || "failed to save file",
@@ -240,6 +247,7 @@ export async function saveSongToFiles(
     notifySongExportProgress(songId, 1);
     onProgress?.(1);
 
+    logInfo("export", "downloaded and exported track to files", { songId });
     return { success: true, fileName };
   } catch (downloadError: any) {
     if (
@@ -250,6 +258,10 @@ export async function saveSongToFiles(
       return { success: false, cancelled: true };
     }
     console.error("failed to download and save song to files:", downloadError);
+    logError("export", "failed to download and export track to files", {
+      songId,
+      error: downloadError,
+    });
     return {
       success: false,
       error: downloadError?.message || "failed to save file",

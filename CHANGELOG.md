@@ -13,6 +13,7 @@
 - migrate non-secret preferences from secure store into sqlite `sync_meta` with a one-time migration and update backup/settings/auth callers.
 - add sqlite `event_logs` ring buffer, event log service (redaction, global js error handler, formatting, export), viewer screen, settings diagnostics card, and bulk playlist-add failure logging with tests.
 - wire event logging into library sync, api errors, connectivity/failover, offline scrobble and mutation queues, and logout.
+- extend event logging to playback, sleep timer, caching/artwork/legacy caches, storage breakdown, backups, track exports, alternate server urls, migrations, permissions, lyrics lookups, and app startup/auto-sync errors.
 
 ## 2.49.0+101
 

@@ -1,5 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 
+import { logError, logWarning } from "@/services/eventLog";
+
 export interface LegacyCacheInfo {
   exists: boolean;
   sizeBytes: number;
@@ -18,6 +20,7 @@ export function getLegacyOfflineDirectory(): Directory | null {
     }
   } catch (e) {
     console.warn("failed to resolve legacy offline directory:", e);
+    logWarning("cache", "failed to resolve legacy offline directory", e);
   }
   return null;
 }
@@ -80,6 +83,7 @@ export async function checkLegacyOfflineCache(
     };
   } catch (e) {
     console.error("failed to check legacy offline cache:", e);
+    logError("cache", "failed to check legacy offline cache", e);
     return { exists: false, sizeBytes: 0, uri: dir.uri };
   }
 }
@@ -102,6 +106,7 @@ export async function deleteLegacyOfflineCache(
     return { success: true };
   } catch (error) {
     console.error("failed to delete legacy offline cache:", error);
+    logError("cache", "failed to delete legacy offline cache", error);
     return { success: false, error };
   }
 }
