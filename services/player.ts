@@ -992,7 +992,8 @@ function ensureListenersInitialized(): void {
     if (
       currentTrack &&
       currentPlaybackSource?.songId === currentTrack.id &&
-      currentPlaybackSource.isFromCache
+      currentPlaybackSource.isFromCache &&
+      !isNetworkError(error)
     ) {
       logInfo("player", "falling back from cached file to remote stream", {
         songId: currentTrack.id,
@@ -1108,8 +1109,9 @@ function ensureListenersInitialized(): void {
           // or finishes, the item's playlist URI is updated for subsequent replays.
           if (queueIndex !== currentIndex) {
             await safeNativeCall(updatePlaylistItemUri(queueIndex, localUri));
+          } else {
+            currentPlaybackSource = { songId, isFromCache: true };
           }
-          currentPlaybackSource = { songId, isFromCache: true };
           notifyStateChanged();
         }
       } else if (entry === null) {

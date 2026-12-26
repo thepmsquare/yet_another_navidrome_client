@@ -718,6 +718,9 @@ export async function autoCacheSong(songId: string): Promise<void> {
   if (!getAutoCacheEnabled()) {
     return;
   }
+  if (getConnectivityState().isEffectivelyOffline) {
+    return;
+  }
   if (getDownloadWifiOnlySetting() && !isWifiConnected()) {
     return;
   }

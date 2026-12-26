@@ -1,11 +1,12 @@
 # changelog
 
-## unreleased
+## 2.50.0+102
 
 ### user release notes
 
 - add remove from playlist option in track menus while editing a playlist.
 - add in-app event log viewer and debug log export in settings.
+- fix offline actions table on upgraded installs and avoid unnecessary cache downloads while offline.
 
 ### internal notes
 
@@ -14,6 +15,7 @@
 - add sqlite `event_logs` ring buffer, event log service (redaction, global js error handler, formatting, export), viewer screen (with bottom nav and mini-player clearance), and settings diagnostics card; wire logging into js services and native audio-playback (drained on cold start and resume), with tests.
 - add incremental migration for `pending_mutations` so existing databases create the table on upgrade.
 - replace silent `catch` blocks across core services with structured logging while keeping high-frequency and expected fallback paths low-noise.
+- guard cache-to-remote fallback in player against network errors, avoid overwriting `isFromCache` for non-active queue items, and skip background auto-caching while offline.
 
 ## 2.49.0+101
 
