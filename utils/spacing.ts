@@ -2,7 +2,7 @@
  * spacing tokens
  *
  * single source of truth for all spacing values in the app.
- * these values map to the m3 spacing guidance for compact screens.
+ * these are project consistency tokens, not a prescribed material spacing scale.
  *
  * usage:
  *   import { spacing } from "@/utils/spacing";
@@ -20,14 +20,15 @@ export const spacing = {
   lg: 24,
   /** 32dp — major section or hero spacing */
   xl: 32,
-  /** 48dp — page-level breathing room */
+  /** 48dp — large layout spacing */
   xxl: 48,
 } as const;
 
 /**
  * shape tokens
  *
- * material 3 shape scale as defined in DESIGN_SYSTEM.md §3.
+ * app shape values based on the material 3 corner-radius scale.
+ * this set is intentionally a subset; it is not the complete material scale.
  */
 export const shape = {
   none: 0,
@@ -35,6 +36,12 @@ export const shape = {
   small: 8,
   medium: 12,
   large: 16,
+  largeIncreased: 20,
   extraLarge: 28,
+  extraLargeIncreased: 32,
+  extraExtraLarge: 48,
   full: 9999,
 } as const;
+
+/** Common Material accessibility target size; not a spacing token. */
+export const minimumTouchTarget = 48;

@@ -9,6 +9,8 @@ Google's Material guidance is the single design authority for this project. This
 ## 2. Reference links
 
 - [Material Design 3](https://m3.material.io/) — components, layout, color, typography, shape, motion.
+- [Material grids and spacing](https://m3.material.io/foundations/layout/grids-spacing/density) — layout density, spacing, and touch-target guidance.
+- [Material shape scale](https://m3.material.io/styles/shape/corner-radius-scale) — current Material 3 / Expressive corner-size tokens.
 - [Material 3 Expressive](https://m3.material.io/blog/building-with-m3-expressive) — expressive principles and updates.
 - [Material Components for Android (Compose)](https://developer.android.com/develop/ui/compose/designsystems/material3) — native implementation reference.
 - [React Native Paper](https://callstack.github.io/react-native-paper/) — the component library used here.
@@ -37,3 +39,5 @@ This is a personal preference and is therefore a deviation from Material guidanc
 ## 5. Library context
 
 Implementation is built on `react-native-paper` v5 and `@pchmn/expo-material3-theme`. Where React Native Paper lacks a Material 3 Expressive component or behavior, use the closest Material-aligned alternative that the library supports. Component-level choices made this way are gaps under §3; record them at the code site when they affect behavior or appearance.
+
+`utils/spacing.ts` contains app consistency values. Material provides adaptive spacing and density guidance, not a mandatory universal 4–48 dp spacing-token set. Treat the app values as implementation conveniences and choose component dimensions, shape tokens, and touch targets from the relevant Material specification. The 48 dp common target size is an accessibility target, not a spacing token.

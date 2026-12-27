@@ -1,6 +1,12 @@
 import { Tabs } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, AppState, Easing, type AppStateStatus } from "react-native";
+import {
+  AccessibilityInfo,
+  Animated,
+  AppState,
+  Easing,
+  type AppStateStatus,
+} from "react-native";
 import { Icon } from "react-native-paper";
 
 import { AppBottomBar } from "@/components/AppBottomBar";
@@ -91,9 +97,11 @@ export async function triggerAutoSync(): Promise<void> {
 function SyncTabIcon({
   color,
   size,
+  reduceMotion,
 }: {
   color: string | undefined;
   size: number;
+  reduceMotion: boolean;
 }) {
   const [syncing, setSyncing] = useState(() => isSyncInProgress());
   const [spinAnim] = useState(() => new Animated.Value(0));
@@ -107,7 +115,7 @@ function SyncTabIcon({
   }, []);
 
   useEffect(() => {
-    if (syncing) {
+    if (syncing && !reduceMotion) {
       spinAnim.setValue(0);
       animRef.current = Animated.loop(
         Animated.timing(spinAnim, {
@@ -122,7 +130,7 @@ function SyncTabIcon({
       animRef.current?.stop();
       spinAnim.setValue(0);
     }
-  }, [syncing, spinAnim]);
+  }, [syncing, spinAnim, reduceMotion]);
 
   const rotate = spinAnim.interpolate({
     inputRange: [0, 1],
@@ -137,6 +145,24 @@ function SyncTabIcon({
 }
 
 export default function MainLayout() {
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) setReduceMotion(enabled);
+    });
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduceMotion,
+    );
+
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
+
   useEffect(() => {
     triggerAutoPlayStatsRefresh();
     triggerAutoSync();
@@ -212,6 +238,7 @@ export default function MainLayout() {
             <SyncTabIcon
               color={typeof color === "string" ? color : undefined}
               size={size}
+              reduceMotion={reduceMotion}
             />
           ),
         }}

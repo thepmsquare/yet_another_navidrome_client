@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { ActivityIndicator, Button, Icon, Text, useTheme } from "react-native-paper";
 
 import { useConnectivity } from "@/contexts/ConnectivityContext";
-import { spacing } from "@/utils/spacing";
+import { minimumTouchTarget, spacing } from "@/utils/spacing";
 
 export function OfflineStatusBanner({
   visible = true,
@@ -39,7 +39,10 @@ export function OfflineStatusBanner({
       : "server unreachable — offline";
 
   return (
-    <View style={[styles.container, { backgroundColor }]}>
+    <View
+      style={[styles.container, { backgroundColor }]}
+      accessibilityLiveRegion="polite"
+    >
       <View style={styles.left}>
         {!isManual && isChecking ? (
           <ActivityIndicator size={16} color={textColor} />
@@ -49,6 +52,7 @@ export function OfflineStatusBanner({
         <Text
           variant="labelLarge"
           numberOfLines={1}
+          accessibilityLiveRegion="polite"
           style={[styles.text, { color: textColor }]}
         >
           {message}
@@ -56,18 +60,22 @@ export function OfflineStatusBanner({
       </View>
       {isManual ? (
         <Button
-          compact
           mode="text"
           textColor={textColor}
+          labelStyle={styles.actionLabel}
+          accessibilityLabel="go online"
+          style={styles.action}
           onPress={() => setManualOfflineMode(false)}
         >
           go online
         </Button>
       ) : (
         <Button
-          compact
           mode="text"
           textColor={textColor}
+          labelStyle={styles.actionLabel}
+          accessibilityLabel="retry server connection"
+          style={styles.action}
           loading={isChecking}
           disabled={isChecking || isServerReachable}
           onPress={() => {
@@ -88,7 +96,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-    minHeight: 40,
+    minHeight: minimumTouchTarget,
   },
   left: {
     flex: 1,
@@ -99,5 +107,13 @@ const styles = StyleSheet.create({
   },
   text: {
     flexShrink: 1,
+  },
+  action: {
+    minWidth: minimumTouchTarget,
+    minHeight: minimumTouchTarget,
+    justifyContent: "center",
+  },
+  actionLabel: {
+    marginHorizontal: spacing.xs,
   },
 });
