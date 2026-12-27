@@ -320,6 +320,10 @@ describe("RootLayout credential migration", () => {
       showSnackbar("unable to connect to server");
     });
 
+    const { Snackbar } = require("react-native-paper");
+    const snackbar = tree!.root.findByType(Snackbar);
+    expect(snackbar.props.wrapperStyle).toEqual({ bottom: 8 });
+
     await act(async () => {
       tree!.unmount();
     });

@@ -1,8 +1,14 @@
 import { useFonts } from "expo-font";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useColorScheme } from "react-native";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PropsWithChildren,
+} from "react";
+import { useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
   ActivityIndicator,
@@ -12,17 +18,25 @@ import {
   Portal,
   Snackbar,
 } from "react-native-paper";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import { ChangelogModal } from "@/components/ChangelogModal";
 import { ExpandablePlayer } from "@/components/ExpandablePlayer";
 import { LegacyOfflineDownloadsModal } from "@/components/LegacyOfflineDownloadsModal";
 import { OfflineStatusBanner } from "@/components/OfflineStatusBanner";
 import { ConnectivityProvider } from "@/contexts/ConnectivityContext";
-import { PlayerOverlayProvider } from "@/contexts/PlayerOverlayContext";
+import {
+  PlayerOverlayProvider,
+  usePlayerOverlay,
+} from "@/contexts/PlayerOverlayContext";
 import { ping, subscribeAuthState } from "@/services/api";
 import { getSyncMeta, setSyncMeta } from "@/services/db";
 import { installGlobalErrorHandler, logError, logInfo, logWarning } from "@/services/eventLog";
+import { usePlayerState } from "@/services/player";
 import {
   buildPaperFonts,
   FONT_ASSETS,
@@ -44,7 +58,63 @@ import {
 } from "@/services/songCache";
 import { layoutStyles } from "@/stylesheets";
 import { APP_VERSION_CODE } from "@/utils/constants";
+import { spacing } from "@/utils/spacing";
 import { useMaterial3Theme } from "@pchmn/expo-material3-theme";
+
+function AccessibleNavigationLayer({ children }: PropsWithChildren) {
+  const { isExpanded } = usePlayerOverlay();
+  const { currentTrack } = usePlayerState();
+
+  return (
+    <View
+      style={{ flex: 1 }}
+      accessibilityElementsHidden={isExpanded && !!currentTrack}
+      importantForAccessibility={
+        isExpanded && currentTrack ? "no-hide-descendants" : "auto"
+      }
+    >
+      {children}
+    </View>
+  );
+}
+
+function RootSnackbar({
+  visible,
+  onDismiss,
+  duration,
+  actionLabel,
+  onAction,
+  children,
+}: PropsWithChildren<{
+  visible: boolean;
+  onDismiss: () => void;
+  duration: number;
+  actionLabel: string;
+  onAction?: () => void;
+}>) {
+  const insets = useSafeAreaInsets();
+  const { bottomBarHeight, miniPlayerHeight, isExpanded } = usePlayerOverlay();
+  const { currentTrack } = usePlayerState();
+  const bottomOffset =
+    Math.max(0, bottomBarHeight - insets.bottom) +
+    (bottomBarHeight > 0 && currentTrack ? miniPlayerHeight : 0);
+
+  if (isExpanded) return null;
+
+  return (
+    <Portal>
+      <Snackbar
+        visible={visible}
+        onDismiss={onDismiss}
+        duration={duration}
+        wrapperStyle={{ bottom: bottomOffset + spacing.sm }}
+        action={{ label: actionLabel, onPress: onAction ?? onDismiss }}
+      >
+        {children}
+      </Snackbar>
+    </Portal>
+  );
+}
 
 export default function RootLayout() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -313,68 +383,69 @@ export default function RootLayout() {
                 style={layoutStyles.safeArea}
                 edges={["top", "left", "right"]}
               >
-                <OfflineStatusBanner
-                  visible={!showSpinner && !isAuthRoute}
+                <AccessibleNavigationLayer>
+                  <OfflineStatusBanner
+                    visible={!showSpinner && !isAuthRoute}
+                  />
+                  {showSpinner ? (
+                    <SafeAreaView
+                      style={[
+                        layoutStyles.container,
+                        { backgroundColor: paperTheme.colors.background },
+                      ]}
+                      edges={["top", "left", "right"]}
+                    >
+                      <ActivityIndicator size="large" />
+                    </SafeAreaView>
+                  ) : (
+                    <Stack screenOptions={{ headerShown: false }}>
+                      <Stack.Screen name="(main)" />
+                      <Stack.Screen name="(auth)" />
+                      <Stack.Screen name="album/[id]" />
+                      <Stack.Screen name="artist/[id]" />
+                      <Stack.Screen name="event-log" />
+                      <Stack.Screen
+                        name="player"
+                        options={{
+                          presentation: "modal",
+                          animation: "slide_from_bottom",
+                        }}
+                      />
+                      <Stack.Screen
+                        name="queue"
+                        options={{
+                          presentation: "modal",
+                          animation: "slide_from_bottom",
+                        }}
+                      />
+                    </Stack>
+                  )}
+                </AccessibleNavigationLayer>
+                <ExpandablePlayer
+                  visible={!showSpinner && !isAuthRoute && !isQueueRoute}
                 />
-                {showSpinner ? (
-                <SafeAreaView
-                  style={layoutStyles.container}
-                  edges={["top", "left", "right"]}
-                >
-                  <ActivityIndicator size="large" />
-                </SafeAreaView>
-              ) : (
-                <Stack screenOptions={{ headerShown: false }}>
-                  <Stack.Screen name="(main)" />
-                  <Stack.Screen name="(auth)" />
-                  <Stack.Screen name="album/[id]" />
-                  <Stack.Screen name="artist/[id]" />
-                  <Stack.Screen name="event-log" />
-                  <Stack.Screen
-                    name="player"
-                    options={{
-                      presentation: "modal",
-                      animation: "slide_from_bottom",
-                    }}
-                  />
-                  <Stack.Screen
-                    name="queue"
-                    options={{
-                      presentation: "modal",
-                      animation: "slide_from_bottom",
-                    }}
-                  />
-                </Stack>
-              )}
-              <ExpandablePlayer
-                visible={!showSpinner && !isAuthRoute && !isQueueRoute}
-              />
-              <ChangelogModal
-                visible={showWhatsNew && !isSyncRoute}
-                onDismiss={() => setShowWhatsNew(false)}
-                title="what's new"
-              />
-              <LegacyOfflineDownloadsModal
-                visible={showLegacyCacheModal && !isSyncRoute}
-                sizeBytes={pendingLegacyCacheBytes}
-                onDismiss={handleDismissLegacyCacheModal}
-              />
-              <Portal>
-                <Snackbar
+                <ChangelogModal
+                  visible={showWhatsNew && !isSyncRoute}
+                  onDismiss={() => setShowWhatsNew(false)}
+                  title="what's new"
+                />
+                <LegacyOfflineDownloadsModal
+                  visible={showLegacyCacheModal && !isSyncRoute}
+                  sizeBytes={pendingLegacyCacheBytes}
+                  onDismiss={handleDismissLegacyCacheModal}
+                />
+                <RootSnackbar
                   visible={!!snackbarPayload}
                   onDismiss={() => setSnackbarPayload(null)}
                   duration={snackbarPayload?.duration ?? 3000}
-                  action={{
-                    label: snackbarPayload?.actionLabel ?? "dismiss",
-                    onPress: () => {
-                      snackbarPayload?.onAction?.();
-                      setSnackbarPayload(null);
-                    },
+                  actionLabel={snackbarPayload?.actionLabel ?? "dismiss"}
+                  onAction={() => {
+                    snackbarPayload?.onAction?.();
+                    setSnackbarPayload(null);
                   }}
                 >
                   {snackbarPayload?.message ?? ""}
-                </Snackbar>
-              </Portal>
+                </RootSnackbar>
               </SafeAreaView>
             </PlayerOverlayProvider>
           </ConnectivityProvider>
