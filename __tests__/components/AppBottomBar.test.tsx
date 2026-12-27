@@ -51,6 +51,11 @@ describe("AppBottomBar", () => {
     const navBar = component.root.findByType(BottomNavigation.Bar);
     expect(navBar).toBeDefined();
     expect(navBar.props.navigationState.routes).toHaveLength(5);
+    expect(
+      navBar.props.navigationState.routes.map((route: { key: string }) =>
+        navBar.props.getAccessibilityLabel({ route }),
+      ),
+    ).toEqual(["home", "library", "search", "sync", "settings"]);
     // Default active tab is library (index 1)
     expect(navBar.props.navigationState.index).toBe(1);
   });

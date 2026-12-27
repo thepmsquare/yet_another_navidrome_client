@@ -1,5 +1,5 @@
 import React from "react";
-import { BackHandler } from "react-native";
+import { AccessibilityInfo, BackHandler } from "react-native";
 import renderer, { act } from "react-test-renderer";
 
 jest.mock("react-native-reanimated", () => {
@@ -134,6 +134,10 @@ describe("ExpandablePlayer", () => {
       backHandlerCallback = cb;
       return { remove: jest.fn() } as any;
     });
+    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+    jest.spyOn(AccessibilityInfo, "addEventListener").mockReturnValue({
+      remove: jest.fn(),
+    } as any);
   });
 
   afterEach(() => {
@@ -171,8 +175,25 @@ describe("ExpandablePlayer", () => {
 
     expect(tree.root.findByProps({ testID: "mock-mini-player" })).toBeDefined();
     expect(tree.root.findByProps({ testID: "mock-player-content" })).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: "expandable-player-modal" }).props
+        .accessibilityViewIsModal,
+    ).toBe(false);
     expect(mockRegisterHandlers).toHaveBeenCalled();
     expect(capturedMiniPlayerProps.disableVerticalGesture).toBe(true);
+  });
+
+  it("marks the expanded player as a modal accessibility surface", () => {
+    mockOverlayState.isExpanded = true;
+    let tree: any;
+    act(() => {
+      tree = renderer.create(<ExpandablePlayer visible />);
+    });
+
+    expect(
+      tree.root.findByProps({ testID: "expandable-player-modal" }).props
+        .accessibilityViewIsModal,
+    ).toBe(true);
   });
 
   it("expands when MiniPlayer onExpand is called or swiped up past threshold", () => {

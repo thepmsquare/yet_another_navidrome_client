@@ -142,61 +142,77 @@ export function AppBottomBar({
         }}
       >
         <BottomNavigation.Bar
-        navigationState={isTabsControlled ? state : standaloneNavState}
-        safeAreaInsets={insets ?? hookInsets}
-        onTabPress={({ route, preventDefault }) => {
-          if (isTabsControlled) {
-            const event = navigation.emit({
-              type: "tabPress",
-              target: route.key,
-              canPreventDefault: true,
-            });
+          navigationState={isTabsControlled ? state : standaloneNavState}
+          safeAreaInsets={insets ?? hookInsets}
+          onTabPress={({ route }) => {
+            if (isTabsControlled) {
+              const event = navigation.emit({
+                type: "tabPress",
+                target: route.key,
+                canPreventDefault: true,
+              });
 
-            if (!event.defaultPrevented) {
-              const r = route as any;
-              navigation.navigate(r.name, r.params);
+              if (!event.defaultPrevented) {
+                const r = route as any;
+                navigation.navigate(r.name, r.params);
+              }
+            } else {
+              const target = APP_TAB_ROUTES.find((r) => r.key === route.key);
+              if (target) {
+                router.replace(target.path as any);
+              }
             }
-          } else {
-            const target = APP_TAB_ROUTES.find((r) => r.key === route.key);
-            if (target) {
-              router.replace(target.path as any);
+          }}
+          renderIcon={({ route, focused, color }) => {
+            if (isTabsControlled) {
+              const { options } = descriptors[route.key];
+              if (options?.tabBarIcon) {
+                return options.tabBarIcon({ focused, color, size: 24 });
+              }
+              return null;
             }
-          }
-        }}
-        renderIcon={({ route, focused, color }) => {
-          if (isTabsControlled) {
-            const { options } = descriptors[route.key];
-            if (options?.tabBarIcon) {
-              return options.tabBarIcon({ focused, color, size: 24 });
-            }
-            return null;
-          }
 
-          const tab = APP_TAB_ROUTES.find((r) => r.key === route.key);
-          if (!tab) return null;
-          return (
-            <Icon
-              source={focused ? tab.focusedIcon : tab.unfocusedIcon}
-              size={24}
-              color={typeof color === "string" ? color : undefined}
-            />
-          );
-        }}
-        getLabelText={({ route }) => {
-          if (isTabsControlled) {
-            const { options } = descriptors[route.key];
-            const r = route as any;
+            const tab = APP_TAB_ROUTES.find((r) => r.key === route.key);
+            if (!tab) return null;
             return (
-              options?.title ??
-              (typeof options?.tabBarLabel === "string"
-                ? options.tabBarLabel
-                : r.name)
+              <Icon
+                source={focused ? tab.focusedIcon : tab.unfocusedIcon}
+                size={24}
+                color={typeof color === "string" ? color : undefined}
+              />
             );
-          }
+          }}
+          getLabelText={({ route }) => {
+            if (isTabsControlled) {
+              const { options } = descriptors[route.key];
+              const r = route as any;
+              return (
+                options?.title ??
+                (typeof options?.tabBarLabel === "string"
+                  ? options.tabBarLabel
+                  : r.name)
+              );
+            }
 
-          const tab = APP_TAB_ROUTES.find((r) => r.key === route.key);
-          return tab ? tab.title : route.key;
-        }}
+            const tab = APP_TAB_ROUTES.find((r) => r.key === route.key);
+            return tab ? tab.title : route.key;
+          }}
+          getAccessibilityLabel={({ route }) => {
+            if (isTabsControlled) {
+              const { options } = descriptors[route.key];
+              const r = route as any;
+              return (
+                options?.tabBarAccessibilityLabel ??
+                (typeof options?.tabBarLabel === "string"
+                  ? options.tabBarLabel
+                  : options?.title) ??
+                r.name
+              );
+            }
+
+            const tab = APP_TAB_ROUTES.find((r) => r.key === route.key);
+            return tab?.title ?? route.key;
+          }}
         />
       </View>
     </View>

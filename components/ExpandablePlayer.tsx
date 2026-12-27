@@ -1,5 +1,12 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { BackHandler, Dimensions, StyleSheet, View } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Dimensions,
+  findNodeHandle,
+  StyleSheet,
+  View,
+} from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   interpolate,
@@ -36,6 +43,7 @@ export function ExpandablePlayer({ visible = true }: ExpandablePlayerProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { currentTrack } = usePlayerState();
+  const [reduceMotion, setReduceMotion] = useState(false);
   const {
     bottomBarHeight,
     miniPlayerHeight,
@@ -53,6 +61,23 @@ export function ExpandablePlayer({ visible = true }: ExpandablePlayerProps) {
   );
 
   const expandProgress = useSharedValue(0);
+  const playerModalRef = useRef<View>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) setReduceMotion(enabled);
+    });
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduceMotion,
+    );
+
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
 
   const dragDistance = Math.max(
     1,
@@ -79,9 +104,9 @@ export function ExpandablePlayer({ visible = true }: ExpandablePlayerProps) {
       if (shouldExpand) {
         runOnJS(triggerHapticSelection)();
         runOnJS(setIsExpanded)(true);
-        expandProgress.value = withSpring(1, SPRING_CONFIG);
+        expandProgress.value = reduceMotion ? 1 : withSpring(1, SPRING_CONFIG);
       } else {
-        expandProgress.value = withSpring(0, SPRING_CONFIG);
+        expandProgress.value = reduceMotion ? 0 : withSpring(0, SPRING_CONFIG);
       }
     });
 
@@ -102,35 +127,46 @@ export function ExpandablePlayer({ visible = true }: ExpandablePlayerProps) {
         event.velocityY > COLLAPSE_VELOCITY_THRESHOLD;
 
       if (shouldCollapse) {
-        expandProgress.value = withSpring(0, SPRING_CONFIG, (finished) => {
-          if (finished) {
-            runOnJS(setIsExpanded)(false);
-          }
-        });
+        if (reduceMotion) {
+          expandProgress.value = 0;
+          runOnJS(setIsExpanded)(false);
+        } else {
+          expandProgress.value = withSpring(0, SPRING_CONFIG, (finished) => {
+            if (finished) runOnJS(setIsExpanded)(false);
+          });
+        }
       } else {
-        expandProgress.value = withSpring(1, SPRING_CONFIG);
+        expandProgress.value = reduceMotion ? 1 : withSpring(1, SPRING_CONFIG);
       }
     });
 
   const expandToFull = useCallback(() => {
     setIsExpanded(true);
-    expandProgress.value = withSpring(1, SPRING_CONFIG);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setIsExpanded]);
+    // eslint-disable-next-line react-hooks/immutability
+    expandProgress.value = reduceMotion ? 1 : withSpring(1, SPRING_CONFIG);
+  }, [expandProgress, reduceMotion, setIsExpanded]);
 
   const collapseToMini = useCallback(() => {
-    // eslint-disable-next-line react-hooks/immutability
+    if (reduceMotion) {
+      // eslint-disable-next-line react-hooks/immutability
+      expandProgress.value = 0;
+      setIsExpanded(false);
+      return;
+    }
     expandProgress.value = withSpring(0, SPRING_CONFIG, (finished) => {
-      if (finished) {
-        runOnJS(setIsExpanded)(false);
-      }
+      if (finished) runOnJS(setIsExpanded)(false);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setIsExpanded]);
+  }, [expandProgress, reduceMotion, setIsExpanded]);
 
   useEffect(() => {
     registerHandlers(expandToFull, collapseToMini);
   }, [registerHandlers, expandToFull, collapseToMini]);
+
+  useEffect(() => {
+    if (!isExpanded || !playerModalRef.current) return;
+    const node = findNodeHandle(playerModalRef.current);
+    if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
+  }, [isExpanded]);
 
   useEffect(() => {
     if (!currentTrack || !visible) {
@@ -198,6 +234,9 @@ export function ExpandablePlayer({ visible = true }: ExpandablePlayerProps) {
         },
       ]}
       pointerEvents="box-none"
+      testID="expandable-player-modal"
+      accessibilityViewIsModal={isExpanded}
+      accessibilityLabel={isExpanded ? "now playing" : undefined}
       onLayout={(e) => {
         const h = e.nativeEvent.layout.height;
         if (h > 0) setContainerHeight(h);
@@ -219,6 +258,10 @@ export function ExpandablePlayer({ visible = true }: ExpandablePlayerProps) {
               fullLayerStyle,
             ]}
             pointerEvents={isExpanded ? "auto" : "none"}
+            ref={playerModalRef}
+            accessibilityViewIsModal={isExpanded}
+            accessibilityElementsHidden={!isExpanded}
+            importantForAccessibility={isExpanded ? "yes" : "no-hide-descendants"}
           >
             <PlayerContent
               onCollapse={collapseToMini}
@@ -232,6 +275,8 @@ export function ExpandablePlayer({ visible = true }: ExpandablePlayerProps) {
           <Animated.View
             style={[styles.miniLayer, miniLayerStyle]}
             pointerEvents={isExpanded ? "none" : "auto"}
+            accessibilityElementsHidden={isExpanded}
+            importantForAccessibility={isExpanded ? "no-hide-descendants" : "auto"}
             onLayout={(e) => {
               const h = e.nativeEvent.layout.height;
               if (h > 0) setMiniPlayerHeight(h);

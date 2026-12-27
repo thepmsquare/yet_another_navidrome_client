@@ -502,7 +502,10 @@ export default function PendingScrobblesScreen() {
   return (
     <Surface style={styles.container}>
       <Appbar.Header style={{ backgroundColor: theme.colors.surface }}>
-        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.BackAction
+          onPress={() => router.back()}
+          accessibilityLabel="go back"
+        />
         <Appbar.Content title="pending actions" />
         {allEntries.length > 0 && (
           <>
