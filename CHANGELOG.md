@@ -1,5 +1,16 @@
 # changelog
 
+## unreleased
+
+### user release notes
+
+- improve navigation and player accessibility, respect reduced-motion settings, and keep snackbars clear of playback controls.
+
+### internal notes
+
+- add explicit lowercase navigation accessibility labels and modal focus handling; align offline actions with 48dp target guidance and theme the loading surface.
+- position global snackbars above measured bottom controls and correct app layout/shape token documentation.
+
 ## 2.50.0+102
 
 ### user release notes
