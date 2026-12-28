@@ -1,7 +1,13 @@
-import * as SecureStore from "expo-secure-store";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Easing, RefreshControl, ScrollView, View } from "react-native";
+import {
+  Animated,
+  Easing,
+  RefreshControl,
+  ScrollView,
+  View,
+} from "react-native";
 import { Button, Icon, ProgressBar, Surface, Text } from "react-native-paper";
 
 import {
@@ -113,30 +119,33 @@ export default function SyncScreen() {
     }
   }, [phase, startSpinning, stopSpinning]);
 
-  const runSync = useCallback(async (force: boolean = false) => {
-    setPhase("syncing");
-    setErrorMessage(null);
-    try {
-      const result = await client_app_sync(force);
-      setCounts({
-        artistCount: result.artistCount ?? 0,
-        albumCount: result.albumCount ?? 0,
-        songCount: result.songCount ?? 0,
-        playlistCount: result.playlistCount ?? 0,
-      });
-      setLastSyncedAt(result.lastSyncedAt ?? null);
-      setHasSyncedOnce(true);
-      setPhase("done");
-    } catch (e: any) {
-      if (handleNetworkOrOfflineError(e)) {
-        setPhase(hasSyncedOnce ? "idle" : "error");
-        setErrorMessage(hasSyncedOnce ? null : (e?.message || "sync failed"));
-      } else {
-        setErrorMessage(e?.message || "sync failed");
-        setPhase("error");
+  const runSync = useCallback(
+    async (force: boolean = false) => {
+      setPhase("syncing");
+      setErrorMessage(null);
+      try {
+        const result = await client_app_sync(force);
+        setCounts({
+          artistCount: result.artistCount ?? 0,
+          albumCount: result.albumCount ?? 0,
+          songCount: result.songCount ?? 0,
+          playlistCount: result.playlistCount ?? 0,
+        });
+        setLastSyncedAt(result.lastSyncedAt ?? null);
+        setHasSyncedOnce(true);
+        setPhase("done");
+      } catch (e: any) {
+        if (handleNetworkOrOfflineError(e)) {
+          setPhase(hasSyncedOnce ? "idle" : "error");
+          setErrorMessage(hasSyncedOnce ? null : e?.message || "sync failed");
+        } else {
+          setErrorMessage(e?.message || "sync failed");
+          setPhase("error");
+        }
       }
-    }
-  }, [hasSyncedOnce]);
+    },
+    [hasSyncedOnce],
+  );
 
   // auto start sync only on first sync / initial setup after login
   useEffect(() => {
@@ -195,7 +204,7 @@ export default function SyncScreen() {
     : "your library has not been synced yet.";
   if (isFirstSync && !hasSyncedOnce) {
     if (phase === "syncing" || phase === "idle") {
-      subTitleText = "we are getting details for initial setup of the app.";
+      subTitleText = "fetching details for initial setup of the app.";
     } else if (phase === "error") {
       subTitleText = errorMessage ?? "something went wrong.";
     } else if (phase === "done") {

@@ -83,9 +83,7 @@ describe("SyncScreen", () => {
 
     const root = tree.root;
     const texts = root.findAllByType(Text).map((t: any) => t.props.children);
-    expect(texts).toContain(
-      "we are getting details for initial setup of the app.",
-    );
+    expect(texts).toContain("fetching details for initial setup of the app.");
 
     // Go to home is disabled during initial sync
     const buttons = root.findAllByType(Button);
