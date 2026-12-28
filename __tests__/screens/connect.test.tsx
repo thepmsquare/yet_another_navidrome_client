@@ -1,7 +1,7 @@
 import React from "react";
 import renderer, { act } from "react-test-renderer";
 import * as SecureStore from "expo-secure-store";
-import { Button } from "react-native-paper";
+import { Button, TextInput } from "react-native-paper";
 
 import ConnectScreen from "@/app/(auth)/connect";
 import * as api from "@/services/api";
@@ -190,5 +190,94 @@ describe("ConnectScreen - handleImportProfile", () => {
     expect(api.ping).not.toHaveBeenCalled();
     expect(api.login).not.toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe("ConnectScreen validation and accessibility", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  it("shows field-level feedback for an invalid server URL", async () => {
+    let component: renderer.ReactTestRenderer;
+    await act(async () => {
+      component = renderer.create(<ConnectScreen />);
+    });
+
+    const serverInput = component!.root
+      .findAllByType(TextInput)
+      .find((input) => input.props.label === "server url");
+    expect(serverInput).toBeDefined();
+
+    await act(async () => {
+      serverInput!.props.onChangeText("not a url");
+    });
+
+    const connectButton = component!.root
+      .findAllByType(Button)
+      .find((button) => button.props.children === "connect");
+    await act(async () => {
+      connectButton?.props.onPress();
+    });
+
+    expect(
+      component!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "alert" &&
+          node.children.join("") === "enter a valid server url",
+      ),
+    ).toHaveLength(1);
+    expect(api.pingFastestServer).not.toHaveBeenCalled();
+  });
+
+  it("announces required username and password errors next to their fields", async () => {
+    let component: renderer.ReactTestRenderer;
+    await act(async () => {
+      component = renderer.create(<ConnectScreen />);
+    });
+
+    const serverInput = component!.root
+      .findAllByType(TextInput)
+      .find((input) => input.props.label === "server url");
+    await act(async () => {
+      serverInput!.props.onChangeText("music.example.com");
+      serverInput!.props.onBlur();
+    });
+    await act(async () => {
+      await component!.root
+        .findAllByType(Button)
+        .find((button) => button.props.children === "connect")
+        ?.props.onPress();
+    });
+
+    const loginButton = component!.root
+      .findAllByType(Button)
+      .find((button) => button.props.children === "login");
+    expect(loginButton).toBeDefined();
+
+    await act(async () => {
+      loginButton?.props.onPress();
+    });
+
+    expect(
+      component!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "alert" &&
+          node.children.join("") === "enter your username",
+      ),
+    ).toHaveLength(1);
+    expect(
+      component!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "alert" &&
+          node.children.join("") === "enter your password",
+      ),
+    ).toHaveLength(1);
   });
 });

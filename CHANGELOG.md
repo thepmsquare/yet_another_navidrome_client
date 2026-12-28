@@ -5,11 +5,13 @@
 ### user release notes
 
 - improve navigation and player accessibility, respect reduced-motion settings, and keep snackbars clear of playback controls.
+- validate connection URLs and credentials with accessible field feedback; announce onboarding progress and honor reduced-motion preferences.
 
 ### internal notes
 
 - add explicit lowercase navigation accessibility labels and modal focus handling; align offline actions with 48dp target guidance and theme the loading surface.
 - position global snackbars above measured bottom controls and correct app layout/shape token documentation.
+- add URL validation, inline auth-field errors, progress announcements, and learn-more heading semantics.
 
 ## 2.50.0+102
 

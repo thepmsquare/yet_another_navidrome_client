@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Animated,
+  StyleSheet,
+  View,
+} from "react-native";
 
 import { ConnectStage, useAppTheme } from "@/types";
 import { spacing } from "@/utils/spacing";
@@ -15,10 +20,27 @@ export function ConnectProgress({
 }: ConnectProgressProps) {
   const theme = useAppTheme();
   const [pulseAnim] = useState(() => new Animated.Value(1));
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) setReduceMotion(enabled);
+    });
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduceMotion,
+    );
+
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     let animation: Animated.CompositeAnimation | null = null;
-    if (loading) {
+    if (loading && !reduceMotion) {
       animation = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -44,25 +66,32 @@ export function ConnectProgress({
       }
       pulseAnim.setValue(1);
     };
-  }, [loading, pulseAnim]);
+  }, [loading, pulseAnim, reduceMotion]);
 
   const isStepOne = stage === "ping";
   const stepText = isStepOne ? "step 1 of 2" : "step 2 of 2";
+  const statusText = loading
+    ? isStepOne
+      ? "checking server connection"
+      : "logging in"
+    : stepText;
 
   return (
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={stepText}
+      accessibilityLabel={statusText}
+      accessibilityLiveRegion="polite"
       accessibilityValue={{
         min: 1,
         max: 2,
         now: isStepOne ? 1 : 2,
-        text: stepText,
+        text: statusText,
       }}
+      accessibilityState={{ busy: loading }}
       style={styles.container}
     >
-      <View style={styles.segmentsRow}>
+      <View style={styles.segmentsRow} importantForAccessibility="no-hide-descendants">
         {/* segment 1: server url */}
         <Animated.View
           style={[

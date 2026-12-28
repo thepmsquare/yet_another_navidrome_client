@@ -40,6 +40,25 @@ function isNonEmptyUrl(url: string): boolean {
   return trimmed !== "" && trimmed !== "https://" && trimmed !== "http://";
 }
 
+function normalizeServerUrl(url: string): string {
+  const trimmed = url.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+function isValidServerUrl(url: string): boolean {
+  if (!isNonEmptyUrl(url)) return false;
+
+  try {
+    const parsed = new URL(normalizeServerUrl(url));
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      parsed.hostname.length > 0
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default function ConnectScreen() {
   const router = useRouter();
   const theme = useAppTheme();
@@ -61,9 +80,20 @@ export default function ConnectScreen() {
   const passwordInputRef = useRef<any>(null);
   const [snackbarVisible, setSnackbarVisible] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [urlTouched, setUrlTouched] = useState(false);
+  const [usernameTouched, setUsernameTouched] = useState(false);
+  const [passwordTouched, setPasswordTouched] = useState(false);
 
-  const hasValidPrimaryUrl = isNonEmptyUrl(serverUrl);
-  const hasValidAlternativeUrl = alternativeUrls.some(isNonEmptyUrl);
+  const hasValidPrimaryUrl = isValidServerUrl(serverUrl);
+  const hasValidAlternativeUrl = alternativeUrls.some(isValidServerUrl);
+  const urlError =
+    urlTouched && !isValidServerUrl(serverUrl)
+      ? "enter a valid server url"
+      : undefined;
+  const usernameError =
+    usernameTouched && !username.trim() ? "enter your username" : undefined;
+  const passwordError =
+    passwordTouched && !password.trim() ? "enter your password" : undefined;
   const canAddAlternativeUrl =
     alternativeUrls.length < MAX_ALTERNATIVE_URLS &&
     hasValidPrimaryUrl &&
@@ -115,27 +145,26 @@ export default function ConnectScreen() {
   }
 
   async function handlePing() {
-    let primaryTarget = serverUrl.trim();
-    if (!/^https?:\/\//i.test(primaryTarget) && primaryTarget !== "") {
-      primaryTarget = `https://${primaryTarget}`;
-      setServerUrl(primaryTarget);
+    const primaryTarget = serverUrl.trim()
+      ? normalizeServerUrl(serverUrl)
+      : "";
+    if (!isValidServerUrl(primaryTarget)) {
+      setUrlTouched(true);
+      showSnackbar("please enter a valid server url");
+      return;
     }
+    setUrlTouched(false);
+    if (primaryTarget !== serverUrl) setServerUrl(primaryTarget);
 
     const candidateUrls: ServerUrlItem[] = [];
-    if (
-      primaryTarget &&
-      primaryTarget !== "https://" &&
-      primaryTarget !== "http://"
-    ) {
+    if (primaryTarget) {
       candidateUrls.push({ url: primaryTarget, label: "server url" });
     }
 
     alternativeUrls.forEach((alt, index) => {
-      let trimmed = alt.trim();
-      if (!trimmed || trimmed === "https://" || trimmed === "http://") return;
-      if (!/^https?:\/\//i.test(trimmed)) {
-        trimmed = `https://${trimmed}`;
-      }
+      if (!isNonEmptyUrl(alt)) return;
+      const trimmed = normalizeServerUrl(alt);
+      if (!isValidServerUrl(trimmed)) return;
       if (!candidateUrls.some((c) => c.url === trimmed)) {
         candidateUrls.push({
           url: trimmed,
@@ -143,11 +172,6 @@ export default function ConnectScreen() {
         });
       }
     });
-
-    if (candidateUrls.length === 0) {
-      showSnackbar("please enter a valid server url");
-      return;
-    }
 
     setLoading(true);
 
@@ -185,10 +209,14 @@ export default function ConnectScreen() {
   }
 
   async function handleLogin() {
-    if (!username || !password) {
+    setUsernameTouched(true);
+    setPasswordTouched(true);
+    if (!username.trim() || !password.trim()) {
       showSnackbar("please fill in all fields");
       return;
     }
+    setUsernameTouched(false);
+    setPasswordTouched(false);
     setLoading(true);
 
     const loginUrl = activeServerUrl || serverUrl;
@@ -410,6 +438,7 @@ export default function ConnectScreen() {
       <ScrollView
         contentContainerStyle={connectStyles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         <View style={connectStyles.brandingGroup}>
           <Image
@@ -459,14 +488,22 @@ export default function ConnectScreen() {
                 mode="outlined"
                 label="server url"
                 value={serverUrl}
-                onChangeText={setServerUrl}
+                onChangeText={(value) => {
+                  setServerUrl(value);
+                }}
+                onBlur={() => setUrlTouched(true)}
+                error={!!urlError}
+                accessibilityLabel="server url"
+                accessibilityHint={
+                  urlError ?? "enter the address of your navidrome server"
+                }
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="url"
                 textContentType="URL"
                 keyboardType="url"
                 returnKeyType="go"
-                onSubmitEditing={handlePing}
+                  onSubmitEditing={() => void handlePing()}
                 autoFocus
                 left={<TextInput.Icon icon="server" />}
                 right={
@@ -487,6 +524,15 @@ export default function ConnectScreen() {
                   )
                 }
               />
+              {urlError ? (
+                <Text
+                  variant="bodySmall"
+                  accessibilityRole="alert"
+                  style={[connectStyles.errorText, { color: theme.colors.error }]}
+                >
+                  {urlError}
+                </Text>
+              ) : null}
 
               {alternativeUrls.map((altUrl, index) => (
                 <TextInput
@@ -503,7 +549,7 @@ export default function ConnectScreen() {
                   textContentType="URL"
                   keyboardType="url"
                   returnKeyType="go"
-                  onSubmitEditing={handlePing}
+                onSubmitEditing={() => void handlePing()}
                   left={<TextInput.Icon icon="server-network" />}
                   right={
                     <TextInput.Icon
@@ -590,7 +636,14 @@ export default function ConnectScreen() {
                 mode="outlined"
                 label="username"
                 value={username}
-                onChangeText={setUsername}
+                onChangeText={(value) => {
+                  setUsername(value);
+                  if (usernameTouched) setUsernameTouched(false);
+                }}
+                onBlur={() => setUsernameTouched(true)}
+                error={!!usernameError}
+                accessibilityLabel="username"
+                accessibilityHint="enter your navidrome username"
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="username"
@@ -609,19 +662,35 @@ export default function ConnectScreen() {
                   ) : null
                 }
               />
+              {usernameError ? (
+                <Text
+                  variant="bodySmall"
+                  accessibilityRole="alert"
+                  style={[connectStyles.errorText, { color: theme.colors.error }]}
+                >
+                  {usernameError}
+                </Text>
+              ) : null}
               <TextInput
                 ref={passwordInputRef}
                 mode="outlined"
                 label="password"
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(value) => {
+                  setPassword(value);
+                  if (passwordTouched) setPasswordTouched(false);
+                }}
+                onBlur={() => setPasswordTouched(true)}
+                error={!!passwordError}
+                accessibilityLabel="password"
+                accessibilityHint="enter your navidrome password"
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="password"
                 textContentType="password"
                 secureTextEntry={!showPassword}
                 returnKeyType="go"
-                onSubmitEditing={handleLogin}
+                onSubmitEditing={() => void handleLogin()}
                 left={<TextInput.Icon icon="lock" />}
                 right={
                   <TextInput.Icon
@@ -633,6 +702,15 @@ export default function ConnectScreen() {
                   />
                 }
               />
+              {passwordError ? (
+                <Text
+                  variant="bodySmall"
+                  accessibilityRole="alert"
+                  style={[connectStyles.errorText, { color: theme.colors.error }]}
+                >
+                  {passwordError}
+                </Text>
+              ) : null}
 
               <Button
                 mode="contained"

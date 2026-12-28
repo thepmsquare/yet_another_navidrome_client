@@ -15,6 +15,7 @@ export const connectStyles = StyleSheet.create({
   brandingGroup: {
     alignItems: "center",
     gap: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
   aboutCard: {
     padding: spacing.md,
@@ -32,6 +33,7 @@ export const connectStyles = StyleSheet.create({
     flex: 1,
   },
   form: {
+    width: "100%",
     padding: spacing.md,
     borderRadius: 16,
     gap: spacing.md,
@@ -70,5 +72,9 @@ export const connectStyles = StyleSheet.create({
   },
   serverInfoContainer: {
     gap: spacing.xs / 2,
+  },
+  errorText: {
+    marginTop: -spacing.sm,
+    marginHorizontal: spacing.xs,
   },
 });

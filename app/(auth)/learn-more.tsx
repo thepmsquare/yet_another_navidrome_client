@@ -28,7 +28,10 @@ export default function LearnMoreScreen() {
         <Appbar.Content title="learn more" />
       </Appbar.Header>
 
-      <ScrollView contentContainerStyle={learnMoreStyles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={learnMoreStyles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <Surface
           elevation={0}
           style={[
@@ -36,7 +39,9 @@ export default function LearnMoreScreen() {
             { backgroundColor: theme.colors.surfaceContainerHighest },
           ]}
         >
-          <Text variant="titleMedium">what is navidrome?</Text>
+          <Text variant="titleMedium" accessibilityRole="header">
+            what is navidrome?
+          </Text>
           <Text
             variant="bodyMedium"
             style={{ color: theme.colors.onSurfaceVariant }}
@@ -55,7 +60,9 @@ export default function LearnMoreScreen() {
             { backgroundColor: theme.colors.surfaceContainerHighest },
           ]}
         >
-          <Text variant="titleMedium">what is this client app?</Text>
+          <Text variant="titleMedium" accessibilityRole="header">
+            what is this client app?
+          </Text>
           <Text
             variant="bodyMedium"
             style={{ color: theme.colors.onSurfaceVariant }}
@@ -73,7 +80,9 @@ export default function LearnMoreScreen() {
             { backgroundColor: theme.colors.surfaceContainerHighest },
           ]}
         >
-          <Text variant="titleMedium">getting started</Text>
+          <Text variant="titleMedium" accessibilityRole="header">
+            getting started
+          </Text>
           <Text
             variant="bodyMedium"
             style={{ color: theme.colors.onSurfaceVariant }}
@@ -94,7 +103,9 @@ export default function LearnMoreScreen() {
             { backgroundColor: theme.colors.surfaceContainerHighest },
           ]}
         >
-          <Text variant="titleMedium">useful links</Text>
+          <Text variant="titleMedium" accessibilityRole="header">
+            useful links
+          </Text>
           <View style={learnMoreStyles.actions}>
             <Button
               mode="outlined"

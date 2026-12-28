@@ -33,9 +33,27 @@ describe("ConnectProgress", () => {
     });
 
     expect(component.toJSON()).toBeDefined();
+    const progress = component.root.find(
+      (node: any) => node.props.accessibilityRole === "progressbar",
+    );
+    expect(progress.props.accessibilityState).toEqual({ busy: true });
+    expect(progress.props.accessibilityLabel).toBe("checking server connection");
 
     renderer.act(() => {
       component.unmount();
     });
+  });
+
+  it("announces the current authentication stage while idle", () => {
+    let component: any;
+    renderer.act(() => {
+      component = renderer.create(<ConnectProgress stage="login" />);
+    });
+
+    const progress = component.root.find(
+      (node: any) => node.props.accessibilityRole === "progressbar",
+    );
+    expect(progress.props.accessibilityLabel).toBe("step 2 of 2");
+    expect(progress.props.accessibilityValue).toMatchObject({ now: 2, max: 2 });
   });
 });
