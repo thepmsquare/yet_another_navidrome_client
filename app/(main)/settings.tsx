@@ -1245,6 +1245,7 @@ export default function SettingsScreen() {
                     {dragHandle}
                     <Text
                       variant="bodyMedium"
+                      accessibilityLabel={`${label}, ${section.visible ? "visible" : "hidden"}`}
                       style={{
                         opacity: section.visible ? 1 : 0.5,
                       }}
@@ -1257,6 +1258,8 @@ export default function SettingsScreen() {
                     onValueChange={() =>
                       handleToggleSectionVisibility(section.id)
                     }
+                    accessibilityLabel={`show ${label}`}
+                    accessibilityHint="controls whether this section appears on home"
                   />
                 </View>
               );

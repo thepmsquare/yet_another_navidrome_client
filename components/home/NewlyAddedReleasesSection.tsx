@@ -71,7 +71,11 @@ export function NewlyAddedReleasesSection() {
 
   return (
     <View style={homeStyles.section}>
-      <Text variant="titleMedium" style={homeStyles.sectionHeader}>
+      <Text
+        variant="titleMedium"
+        accessibilityRole="header"
+        style={homeStyles.sectionHeader}
+      >
         newly added releases
       </Text>
 

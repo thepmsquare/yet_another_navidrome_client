@@ -88,7 +88,11 @@ export function RandomTracksSection() {
   return (
     <View style={homeStyles.section}>
       <View style={homeStyles.sectionHeaderRow}>
-        <Text variant="titleMedium" style={homeStyles.sectionHeaderTitle}>
+        <Text
+          variant="titleMedium"
+          accessibilityRole="header"
+          style={homeStyles.sectionHeaderTitle}
+        >
           random tracks
         </Text>
         <IconButton

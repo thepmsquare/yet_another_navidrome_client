@@ -4,6 +4,7 @@ import renderer from "react-test-renderer";
 
 import HomeScreen from "@/app/(main)/index";
 import * as db from "@/services/db";
+import * as homeSections from "@/services/homeSections";
 
 const mockPush = jest.fn();
 const mockPlayPlaylist = jest.fn();
@@ -136,12 +137,44 @@ describe("HomeScreen", () => {
     const root = tree.root;
     const texts = root.findAllByType(Text).map((t: any) => t.props.children);
     expect(texts).toContain("home");
+    expect(tree.root.findAllByProps({ accessibilityRole: "header" }).length).toBeGreaterThan(0);
     expect(texts).toContain("most played");
     expect(texts).toContain("recently played");
     expect(texts).toContain("random albums");
     expect(texts).toContain("newly added releases");
     expect(texts).toContain("recently released");
     expect(texts).toContain("random tracks");
+  });
+
+  it("offers a settings shortcut when every home section is hidden", async () => {
+    jest.spyOn(homeSections, "getHomeSections").mockResolvedValueOnce([
+      { id: "most_played", visible: false },
+      { id: "random_tracks", visible: false },
+      { id: "recently_played", visible: false },
+      { id: "random_albums", visible: false },
+      { id: "newly_added_releases", visible: false },
+      { id: "recently_released", visible: false },
+    ]);
+
+    let tree: any;
+    await renderer.act(async () => {
+      tree = renderer.create(<HomeScreen />);
+      await Promise.resolve();
+    });
+
+    const texts = tree.root.findAllByType(Text).map((text: any) => text.props.children);
+    expect(texts).toContain("no home sections are visible");
+    expect(texts).toContain("choose which sections to show in settings");
+
+    const { Button } = require("react-native-paper");
+    const customizeButton = tree.root.findAllByType(Button).find(
+      (button: any) => button.props.children === "customize home",
+    );
+    expect(customizeButton).toBeDefined();
+    await renderer.act(async () => {
+      customizeButton.props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith("/(main)/settings");
   });
 
   it("renders album titles and artists in most played section", async () => {

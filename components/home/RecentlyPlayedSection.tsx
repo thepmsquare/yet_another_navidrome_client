@@ -56,7 +56,11 @@ export function RecentlyPlayedSection() {
 
   return (
     <View style={homeStyles.section}>
-      <Text variant="titleMedium" style={homeStyles.sectionHeader}>
+      <Text
+        variant="titleMedium"
+        accessibilityRole="header"
+        style={homeStyles.sectionHeader}
+      >
         recently played
       </Text>
 

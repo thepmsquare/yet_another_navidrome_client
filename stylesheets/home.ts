@@ -28,6 +28,19 @@ export const homeStyles = StyleSheet.create({
     paddingRight: spacing.xs,
   },
   sectionHeaderTitle: {},
+  noSectionsCard: {
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
+  },
+  loadingCard: {
+    marginHorizontal: spacing.md,
+    minHeight: 112,
+    borderRadius: 24,
+    padding: spacing.lg,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
   horizontalList: {
     paddingHorizontal: spacing.md,
     gap: spacing.md,
