@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import {
   Appbar,
+  Avatar,
   Button,
   IconButton,
   Menu,
@@ -136,7 +137,7 @@ export default function ArtistsScreen() {
           onPress={() => router.back()}
           accessibilityLabel="go back"
         />
-        <Appbar.Content title="artists" />
+          <Appbar.Content title="artists" accessibilityLabel="artists" />
       </Appbar.Header>
 
       <Searchbar
@@ -185,6 +186,7 @@ export default function ArtistsScreen() {
           icon={sortOrder === "asc" ? "sort-ascending" : "sort-descending"}
           size={24}
           mode="contained-tonal"
+          accessibilityLabel={`sort ${sortOrder === "asc" ? "descending" : "ascending"}`}
           onPress={() =>
             setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"))
           }
@@ -205,8 +207,23 @@ export default function ArtistsScreen() {
           />
         }
         ListEmptyComponent={
-          <View style={artistsStyles.emptyContainer}>
-            <Text variant="bodyLarge">no artists found</Text>
+          <View
+            style={[
+              artistsStyles.emptyState,
+              { backgroundColor: theme.colors.surfaceContainerHighest },
+            ]}
+          >
+            <Avatar.Icon
+              size={48}
+              icon="account-music"
+              style={{ backgroundColor: theme.colors.surfaceContainerHigh }}
+            />
+            <Text variant="titleMedium" accessibilityRole="header">
+              no artists found
+            </Text>
+            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: "center" }}>
+              try a different search or review the artist filters
+            </Text>
           </View>
         }
         renderItem={({ item }) => (

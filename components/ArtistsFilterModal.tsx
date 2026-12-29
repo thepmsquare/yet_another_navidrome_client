@@ -55,6 +55,7 @@ export function ArtistsFilterModal({
         <View style={styles.header}>
           <Text
             variant="titleMedium"
+            accessibilityRole="header"
             style={[styles.headerTitle, { color: theme.colors.onSurface }]}
           >
             filter artists
@@ -73,6 +74,8 @@ export function ArtistsFilterModal({
           <TouchableRipple
             onPress={() => onToggleHideEmptyArtists(!hideEmptyArtists)}
             accessibilityRole="switch"
+            accessibilityLabel="hide artists with 0 albums"
+            accessibilityHint="only show artists with at least one album"
             accessibilityState={{ checked: hideEmptyArtists }}
             style={styles.optionRow}
           >

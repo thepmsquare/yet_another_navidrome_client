@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: spacing.xs + 2,
     paddingHorizontal: spacing.sm,
-    minHeight: 56,
+    minHeight: 64,
   },
   artworkContainer: {
     marginRight: spacing.md,

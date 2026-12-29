@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import {
   Appbar,
+  Avatar,
   Button,
   IconButton,
   Menu,
@@ -163,7 +164,7 @@ export default function AlbumsScreen() {
           onPress={() => router.back()}
           accessibilityLabel="go back"
         />
-        <Appbar.Content title="albums" />
+          <Appbar.Content title="albums" accessibilityLabel="albums" />
       </Appbar.Header>
 
       <Searchbar
@@ -205,6 +206,7 @@ export default function AlbumsScreen() {
             icon={sortOrder === "asc" ? "sort-ascending" : "sort-descending"}
             size={24}
             mode="contained-tonal"
+            accessibilityLabel={`sort ${sortOrder === "asc" ? "descending" : "ascending"}`}
             onPress={() =>
               setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"))
             }
@@ -215,6 +217,8 @@ export default function AlbumsScreen() {
           icon={isGrid ? "view-list" : "view-grid"}
           size={24}
           mode="contained-tonal"
+          accessibilityRole="button"
+          accessibilityState={{ checked: isGrid }}
           accessibilityLabel={
             isGrid ? "switch to list view" : "switch to grid view"
           }
@@ -239,8 +243,23 @@ export default function AlbumsScreen() {
           />
         }
         ListEmptyComponent={
-          <View style={albumsStyles.emptyContainer}>
-            <Text variant="bodyLarge">no albums found</Text>
+          <View
+            style={[
+              albumsStyles.emptyState,
+              { backgroundColor: theme.colors.surfaceContainerHighest },
+            ]}
+          >
+            <Avatar.Icon
+              size={48}
+              icon="album"
+              style={{ backgroundColor: theme.colors.surfaceContainerHigh }}
+            />
+            <Text variant="titleMedium" accessibilityRole="header">
+              no albums found
+            </Text>
+            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: "center" }}>
+              try a different search or sync your library
+            </Text>
           </View>
         }
         renderItem={({ item }) =>

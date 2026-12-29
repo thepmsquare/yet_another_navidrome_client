@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import {
   Appbar,
+  Avatar,
   Button,
   IconButton,
   Menu,
@@ -147,11 +148,11 @@ export default function SongsScreen() {
   return (
     <Surface style={songsStyles.page}>
       <Appbar.Header statusBarHeight={0}>
-        <Appbar.BackAction
+          <Appbar.BackAction
           onPress={() => router.back()}
           accessibilityLabel="go back"
-        />
-        <Appbar.Content title="tracks" />
+          />
+          <Appbar.Content title="tracks" accessibilityLabel="tracks" />
       </Appbar.Header>
 
       <Searchbar
@@ -192,6 +193,7 @@ export default function SongsScreen() {
           icon={sortOrder === "asc" ? "sort-ascending" : "sort-descending"}
           size={24}
           mode="contained-tonal"
+          accessibilityLabel={`sort ${sortOrder === "asc" ? "descending" : "ascending"}`}
           onPress={() =>
             setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"))
           }
@@ -218,8 +220,23 @@ export default function SongsScreen() {
           />
         }
         ListEmptyComponent={
-          <View style={songsStyles.emptyContainer}>
-            <Text variant="bodyLarge">no tracks found</Text>
+          <View
+            style={[
+              songsStyles.emptyState,
+              { backgroundColor: theme.colors.surfaceContainerHighest },
+            ]}
+          >
+            <Avatar.Icon
+              size={48}
+              icon="music-note"
+              style={{ backgroundColor: theme.colors.surfaceContainerHigh }}
+            />
+            <Text variant="titleMedium" accessibilityRole="header">
+              no tracks found
+            </Text>
+            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: "center" }}>
+              try a different search or sync your library
+            </Text>
           </View>
         }
         renderItem={({ item, index }) => (

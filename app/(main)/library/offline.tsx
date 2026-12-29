@@ -146,7 +146,7 @@ export default function AvailableOfflineScreen() {
           onPress={() => router.back()}
           accessibilityLabel="go back"
         />
-        <Appbar.Content title="available offline" />
+          <Appbar.Content title="available offline" accessibilityLabel="available offline" />
       </Appbar.Header>
 
       <Searchbar

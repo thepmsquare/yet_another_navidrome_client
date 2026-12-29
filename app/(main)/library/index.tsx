@@ -28,7 +28,9 @@ export default function LibraryHomeScreen() {
   return (
     <Surface style={libraryStyles.page}>
       <ScrollView contentContainerStyle={libraryStyles.scrollContent}>
-        <Text variant="titleLarge">library</Text>
+        <Text variant="titleLarge" accessibilityRole="header">
+          library
+        </Text>
 
         <Surface
           elevation={0}
@@ -37,7 +39,9 @@ export default function LibraryHomeScreen() {
             { backgroundColor: theme.colors.surfaceContainerHighest },
           ]}
         >
-          <Text variant="titleMedium">browse</Text>
+          <Text variant="titleMedium" accessibilityRole="header">
+            browse
+          </Text>
 
           <Button
             mode="contained-tonal"

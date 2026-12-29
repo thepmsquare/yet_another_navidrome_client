@@ -202,7 +202,7 @@ export default function DownloadQueueScreen() {
           onPress={() => router.back()}
           accessibilityLabel="go back"
         />
-        <Appbar.Content title="download queue" />
+          <Appbar.Content title="download queue" accessibilityLabel="download queue" />
       </Appbar.Header>
 
       {notificationsDisabled ? (

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import {
   Appbar,
+  Avatar,
   Button,
   IconButton,
   Menu,
@@ -157,7 +158,7 @@ export default function PlaylistsScreen() {
           onPress={() => router.back()}
           accessibilityLabel="go back"
         />
-        <Appbar.Content title="playlists" />
+          <Appbar.Content title="playlists" accessibilityLabel="playlists" />
         <Appbar.Action
           icon="plus"
           onPress={() => setCreateDialogVisible(true)}
@@ -223,8 +224,23 @@ export default function PlaylistsScreen() {
           />
         }
         ListEmptyComponent={
-          <View style={playlistsStyles.emptyContainer}>
-            <Text variant="bodyLarge">no playlists found</Text>
+          <View
+            style={[
+              playlistsStyles.emptyState,
+              { backgroundColor: theme.colors.surfaceContainerHighest },
+            ]}
+          >
+            <Avatar.Icon
+              size={48}
+              icon="playlist-music"
+              style={{ backgroundColor: theme.colors.surfaceContainerHigh }}
+            />
+            <Text variant="titleMedium" accessibilityRole="header">
+              no playlists found
+            </Text>
+            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: "center" }}>
+              try a different search or create a playlist
+            </Text>
           </View>
         }
         renderItem={({ item }) => (

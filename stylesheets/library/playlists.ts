@@ -32,4 +32,14 @@ export const playlistsStyles = StyleSheet.create({
     alignItems: "center",
     padding: spacing.lg,
   },
+  emptyState: {
+    minHeight: 160,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.md,
+    padding: spacing.lg,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
 });

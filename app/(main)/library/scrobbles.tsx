@@ -506,7 +506,7 @@ export default function PendingScrobblesScreen() {
           onPress={() => router.back()}
           accessibilityLabel="go back"
         />
-        <Appbar.Content title="pending actions" />
+          <Appbar.Content title="pending actions" accessibilityLabel="pending actions" />
         {allEntries.length > 0 && (
           <>
             <Appbar.Action

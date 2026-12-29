@@ -362,7 +362,7 @@ export default function FavoritesScreen() {
           onPress={() => router.back()}
           accessibilityLabel="go back"
         />
-        <Appbar.Content title="favorites" />
+          <Appbar.Content title="favorites" accessibilityLabel="favorites" />
       </Appbar.Header>
 
       <Searchbar
