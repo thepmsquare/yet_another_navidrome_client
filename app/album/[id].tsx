@@ -116,7 +116,7 @@ export default function AlbumDetailScreen() {
           onPress={() => router.back()}
           accessibilityLabel="go back"
         />
-        <Appbar.Content title="album" />
+        <Appbar.Content title="album" accessibilityLabel="album details" />
         <Appbar.Action
           icon="play"
           onPress={() => {
@@ -163,7 +163,7 @@ export default function AlbumDetailScreen() {
               ) : (
                 <Avatar.Icon size={120} icon="album" />
               )}
-              <Text variant="headlineSmall" style={albumDetailStyles.albumName}>
+              <Text variant="headlineSmall" accessibilityRole="header" style={albumDetailStyles.albumName}>
                 {album.name}
               </Text>
               {album.artist ? (
@@ -173,6 +173,8 @@ export default function AlbumDetailScreen() {
                     albumDetailStyles.artistName,
                     { color: theme.colors.onSurfaceVariant },
                   ]}
+                  accessibilityRole={album.artistId ? "button" : undefined}
+                  accessibilityLabel={album.artistId ? `view artist ${album.artist}` : undefined}
                   onPress={
                     album.artistId
                       ? () =>
@@ -210,7 +212,7 @@ export default function AlbumDetailScreen() {
         }
         ListEmptyComponent={
           <View style={albumDetailStyles.emptyContainer}>
-            <Text variant="bodyLarge">no tracks found in album</Text>
+            <Text variant="titleMedium" accessibilityRole="header">no tracks found in album</Text>
           </View>
         }
         renderItem={({ item, index }) => (

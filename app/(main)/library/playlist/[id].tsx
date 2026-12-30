@@ -180,7 +180,7 @@ export default function PlaylistDetailScreen() {
           onPress={() => router.back()}
           accessibilityLabel="go back"
         />
-        <Appbar.Content title="playlist" />
+        <Appbar.Content title="playlist" accessibilityLabel="playlist details" />
         {canEdit && (
           <Appbar.Action
             icon="pencil"
@@ -236,6 +236,7 @@ export default function PlaylistDetailScreen() {
               )}
               <Text
                 variant="headlineSmall"
+                accessibilityRole="header"
                 style={playlistDetailStyles.playlistName}
               >
                 {playlist.name}
@@ -283,7 +284,7 @@ export default function PlaylistDetailScreen() {
             </View>
           ) : (
             <View style={playlistDetailStyles.emptyContainer}>
-              <Text variant="bodyLarge">no tracks found in playlist</Text>
+              <Text variant="titleMedium" accessibilityRole="header">no tracks found in playlist</Text>
             </View>
           )
         }

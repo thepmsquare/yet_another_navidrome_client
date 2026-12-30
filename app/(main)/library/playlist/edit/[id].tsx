@@ -321,7 +321,7 @@ export default function PlaylistEditScreen() {
           disabled={saving}
           accessibilityLabel="cancel edit"
         />
-        <Appbar.Content title="edit playlist" />
+        <Appbar.Content title="edit playlist" accessibilityLabel="edit playlist" />
         {saving || deleting ? (
           <ActivityIndicator size="small" style={{ marginRight: 16 }} />
         ) : (
@@ -406,13 +406,15 @@ export default function PlaylistEditScreen() {
                 }}
                 disabled={saving}
                 accessibilityLabel="public playlist"
+                accessibilityRole="switch"
+                accessibilityState={{ checked: draftPublic, disabled: saving }}
               />
             </View>
           </View>
 
           {draftSongs.length === 0 ? (
             <View style={playlistDetailStyles.emptyContainer}>
-              <Text variant="bodyLarge">no tracks found in playlist</Text>
+              <Text variant="titleMedium" accessibilityRole="header">no tracks found in playlist</Text>
             </View>
           ) : (
             <DraggableList

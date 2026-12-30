@@ -4,13 +4,14 @@
 
 ### user release notes
 
-- improve library browsing empty states and make list rows easier to tap.
+- improve detail-page accessibility and playlist edit feedback.
 - improve home-screen heading hierarchy, loading feedback, and recovery when all sections are hidden.
 - improve navigation and player accessibility, respect reduced-motion settings, and keep snackbars clear of playback controls.
 - validate connection URLs and credentials with accessible field feedback; announce onboarding progress and honor reduced-motion preferences.
 
 ### internal notes
 
+- expose detail-page headings and stateful controls to assistive technology, and label playlist edit controls consistently.
 - add Material-styled empty states, clearer browsing control labels, and accessible artist filters; raise shared list-row touch heights.
 - expose home and section headings to assistive technology, add a loading state for section preferences, and label visibility controls.
 - add explicit lowercase navigation accessibility labels and modal focus handling; align offline actions with 48dp target guidance and theme the loading surface.

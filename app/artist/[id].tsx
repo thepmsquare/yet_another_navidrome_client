@@ -174,7 +174,7 @@ export default function ArtistDetailScreen() {
           onPress={() => router.back()}
           accessibilityLabel="go back"
         />
-        <Appbar.Content title="artist" />
+        <Appbar.Content title="artist" accessibilityLabel="artist details" />
         <Appbar.Action
           icon={isStarred ? "heart" : "heart-outline"}
           iconColor={isStarred ? theme.colors.primary : undefined}
@@ -238,6 +238,7 @@ export default function ArtistDetailScreen() {
 
               <Text
                 variant="headlineMedium"
+                accessibilityRole="header"
                 style={artistDetailStyles.artistName}
               >
                 {artist?.name || "unknown artist"}
@@ -269,7 +270,7 @@ export default function ArtistDetailScreen() {
                 ]}
               >
                 <View style={artistDetailStyles.bioHeaderRow}>
-                  <Text variant="titleSmall" style={{ fontWeight: "bold" }}>
+                  <Text variant="titleSmall" accessibilityRole="header" style={{ fontWeight: "bold" }}>
                     biography
                   </Text>
                 </View>
@@ -283,6 +284,9 @@ export default function ArtistDetailScreen() {
                 />
                 <TouchableOpacity
                   onPress={() => setIsBioExpanded((prev) => !prev)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isBioExpanded }}
+                  accessibilityLabel={isBioExpanded ? "read less biography" : "read more biography"}
                 >
                   <Text
                     variant="labelMedium"
@@ -302,6 +306,7 @@ export default function ArtistDetailScreen() {
                 <View style={artistDetailStyles.sectionHeader}>
                   <Text
                     variant="titleMedium"
+                    accessibilityRole="header"
                     style={artistDetailStyles.sectionTitle}
                   >
                     albums
@@ -323,6 +328,7 @@ export default function ArtistDetailScreen() {
             <View style={artistDetailStyles.sectionHeader}>
               <Text
                 variant="titleMedium"
+                accessibilityRole="header"
                 style={artistDetailStyles.sectionTitle}
               >
                 tracks
@@ -332,7 +338,7 @@ export default function ArtistDetailScreen() {
         }
         ListEmptyComponent={
           <View style={artistDetailStyles.emptyContainer}>
-            <Text variant="bodyLarge">no tracks found</Text>
+            <Text variant="titleMedium" accessibilityRole="header">no tracks found</Text>
           </View>
         }
         renderItem={({ item, index }) => (
