@@ -35,6 +35,7 @@ export function PlaybackQueueSongRow({
       size={20}
       iconColor={theme.colors.onSurfaceVariant}
       accessibilityLabel="play again"
+      accessibilityHint={`replay ${songRowProps.song.title}`}
       style={playbackQueueStyles.actionButton}
       onPress={onReplay}
     />
@@ -44,6 +45,7 @@ export function PlaybackQueueSongRow({
       size={20}
       iconColor={theme.colors.error}
       accessibilityLabel="remove track"
+      accessibilityHint={`remove ${songRowProps.song.title} from the queue`}
       style={playbackQueueStyles.actionButton}
       onPress={onRemove}
     />

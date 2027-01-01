@@ -703,7 +703,7 @@ export function PlayerContent({
             accessibilityLabel="close player"
             onPress={handleClose}
           />
-          <Appbar.Content title="now playing" />
+          <Appbar.Content title="now playing" accessibilityLabel="now playing" />
           <Appbar.Action
             icon="playlist-music"
             accessibilityLabel="view queue"
@@ -720,6 +720,7 @@ export function PlayerContent({
           />
           <Text
             variant="headlineSmall"
+            accessibilityRole="header"
             style={[
               playerStyles.emptyText,
               { color: theme.colors.onSurfaceVariant },
@@ -768,7 +769,7 @@ export function PlayerContent({
               accessibilityLabel="close player"
               onPress={handleClose}
             />
-            <Appbar.Content title="now playing" />
+            <Appbar.Content title="now playing" accessibilityLabel="now playing" />
             <Appbar.Action
               icon="playlist-music"
               accessibilityLabel="view queue"
@@ -829,6 +830,7 @@ export function PlayerContent({
           <View style={playerStyles.titleTextContainer}>
             <Text
               variant="headlineSmall"
+              accessibilityRole="header"
               numberOfLines={2}
               ellipsizeMode="tail"
               style={[playerStyles.title, { color: theme.colors.onSurface }]}
@@ -1334,6 +1336,9 @@ export function PlayerContent({
                 playerStyles.playButtonContainer,
                 { backgroundColor: theme.colors.primary },
               ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="loading playback"
+              accessibilityLiveRegion="polite"
             >
               <ActivityIndicator size={28} color={theme.colors.onPrimary} />
             </View>

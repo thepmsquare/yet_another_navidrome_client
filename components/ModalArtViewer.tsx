@@ -67,7 +67,7 @@ export function ModalArtViewer({
           style={styles.backdrop}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="close artwork viewer, full screen album artwork"
+          accessibilityLabel="full screen album artwork, tap to close"
         >
           <View style={styles.imageWrapper}>
             <Image

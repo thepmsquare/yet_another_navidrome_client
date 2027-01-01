@@ -250,6 +250,7 @@ export function MiniPlayer({
           ]}
           elevation={0}
           testID="mini-player"
+          accessibilityLabel={`mini player, ${currentTrack.title || "unknown track"}, ${isPlaying ? "playing" : "paused"}`}
         >
       <View style={miniPlayerStyles.content}>
         <View style={styles.gestureContainer}>
@@ -315,7 +316,12 @@ export function MiniPlayer({
 
         <View style={miniPlayerStyles.actionsContainer}>
           {isBuffering ? (
-            <View style={miniPlayerStyles.bufferingIndicator}>
+            <View
+              style={miniPlayerStyles.bufferingIndicator}
+              accessibilityRole="progressbar"
+              accessibilityLabel="loading playback"
+              accessibilityLiveRegion="polite"
+            >
               <ActivityIndicator size={20} color={theme.colors.primary} />
             </View>
           ) : (

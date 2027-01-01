@@ -4,6 +4,7 @@
 
 ### user release notes
 
+- improve player and queue accessibility.
 - improve detail-page accessibility and playlist edit feedback.
 - improve home-screen heading hierarchy, loading feedback, and recovery when all sections are hidden.
 - improve navigation and player accessibility, respect reduced-motion settings, and keep snackbars clear of playback controls.
@@ -11,6 +12,7 @@
 
 ### internal notes
 
+- expose queue section and history states, label buffering feedback, and improve playback modal and control announcements.
 - expose detail-page headings and stateful controls to assistive technology, and label playlist edit controls consistently.
 - add Material-styled empty states, clearer browsing control labels, and accessible artist filters; raise shared list-row touch heights.
 - expose home and section headings to assistive technology, add a loading state for section preferences, and label visibility controls.

@@ -135,6 +135,7 @@ export function PlaybackQueueView({
       <View style={playbackQueueStyles.nowPlayingSection}>
         <Text
           variant="labelMedium"
+          accessibilityRole="header"
           style={[
             playbackQueueStyles.sectionTitle,
             { color: theme.colors.primary },
@@ -217,6 +218,7 @@ export function PlaybackQueueView({
           style={playbackQueueStyles.historyHeaderRow}
           accessibilityRole="button"
           accessibilityLabel={`history, ${historySongs.length} tracks`}
+          accessibilityState={{ expanded: showHistory }}
         >
           <Text
             variant="labelMedium"
@@ -232,6 +234,9 @@ export function PlaybackQueueView({
             size={20}
             iconColor={theme.colors.onSurfaceVariant}
             style={playbackQueueStyles.actionButton}
+            accessibilityLabel={showHistory ? "collapse history" : "expand history"}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
           />
         </Pressable>
 
@@ -268,6 +273,7 @@ export function PlaybackQueueView({
       <View style={playbackQueueStyles.sectionHeaderRow}>
         <Text
           variant="labelMedium"
+          accessibilityRole="header"
           style={[
             playbackQueueStyles.sectionTitle,
             { color: theme.colors.primary },
@@ -283,6 +289,7 @@ export function PlaybackQueueView({
               compact
               textColor={theme.colors.error}
               onPress={handleClearQueue}
+              accessibilityLabel="clear upcoming tracks"
             >
               clear
             </Button>
@@ -343,7 +350,7 @@ export function PlaybackQueueView({
             onPress={onBack}
           />
         ) : null}
-        <Appbar.Content title="playback queue" />
+        <Appbar.Content title="playback queue" accessibilityLabel="playback queue" />
         {statsText ? (
           <Text
             variant="labelSmall"

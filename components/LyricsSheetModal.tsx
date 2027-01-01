@@ -302,6 +302,7 @@ export function LyricsSheetModal({
         <View style={styles.header}>
           <Text
             variant="titleMedium"
+            accessibilityRole="header"
             style={[styles.headerTitle, { color: theme.colors.onSurface }]}
           >
             lyrics
@@ -322,6 +323,7 @@ export function LyricsSheetModal({
             <ActivityIndicator size="small" color={theme.colors.primary} />
             <Text
               variant="bodyMedium"
+              accessibilityLiveRegion="polite"
               style={[
                 styles.statusText,
                 { color: theme.colors.onSurfaceVariant },
@@ -385,7 +387,8 @@ export function LyricsSheetModal({
         ) : (
           <View style={styles.centerContainer}>
             <Text
-              variant="bodyMedium"
+              variant="titleMedium"
+              accessibilityRole="header"
               style={{ color: theme.colors.onSurfaceVariant }}
             >
               no lyrics available
