@@ -12,6 +12,7 @@
 
 ### internal notes
 
+- expose selection, switch values, sync status, expandable log details, and storage progress to assistive technology.
 - expose queue section and history states, label buffering feedback, and improve playback modal and control announcements.
 - expose detail-page headings and stateful controls to assistive technology, and label playlist edit controls consistently.
 - add Material-styled empty states, clearer browsing control labels, and accessible artist filters; raise shared list-row touch heights.

@@ -138,7 +138,7 @@ export function StorageBreakdownSection() {
           alignItems: "center",
         }}
       >
-        <Text variant="titleMedium">storage</Text>
+        <Text variant="titleMedium" accessibilityRole="header">storage</Text>
         {snapshot && (
           <Text variant="titleMedium" style={{ fontWeight: "600" }}>
             {formatSize(snapshot.totalBytes)}
@@ -171,7 +171,11 @@ export function StorageBreakdownSection() {
           {error}
         </Text>
       ) : snapshot ? (
-        <View style={{ gap: spacing.sm + spacing.xs }}>
+        <View
+          style={{ gap: spacing.sm + spacing.xs }}
+          accessible
+          accessibilityLabel={`storage used ${formatSize(thisAppBytes)}${deviceStats && totalDeviceBytes > 0 ? `, device total ${formatSize(totalDeviceBytes)}, free ${formatSize(freeDeviceBytes)}` : ""}`}
+        >
           {deviceStats && totalDeviceBytes > 0 && (
             <View style={{ gap: spacing.xs }}>
               <View
@@ -184,6 +188,10 @@ export function StorageBreakdownSection() {
                   borderWidth: 1,
                   borderColor: theme.colors.outlineVariant,
                 }}
+                accessible
+                accessibilityRole="progressbar"
+                accessibilityLabel="device storage used"
+                accessibilityValue={{ min: 0, max: 100, now: Math.round(thisAppPct) }}
               >
                 <View
                   style={{

@@ -265,13 +265,14 @@ export default function SyncScreen() {
 
         {/* heading */}
         <View style={{ alignItems: "center", gap: spacing.xs }}>
-          <Text variant="headlineSmall">{headingText}</Text>
+          <Text variant="headlineSmall" accessibilityRole="header" accessibilityLiveRegion="polite">{headingText}</Text>
           <Text
             variant="bodyMedium"
             style={{
               color: theme.colors.onSurfaceVariant,
               textAlign: "center",
             }}
+            accessibilityLiveRegion="polite"
           >
             {subTitleText}
           </Text>
@@ -312,7 +313,7 @@ export default function SyncScreen() {
         {/* progress bar while syncing */}
         {isSyncing && (
           <View style={{ width: "100%" }}>
-            <ProgressBar indeterminate color={theme.colors.primary} />
+          <ProgressBar indeterminate color={theme.colors.primary} accessibilityLabel="syncing library" accessibilityRole="progressbar" />
           </View>
         )}
 

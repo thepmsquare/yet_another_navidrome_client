@@ -579,7 +579,7 @@ export default function SettingsScreen() {
   return (
     <Surface style={settingsStyles.page}>
       <ScrollView contentContainerStyle={settingsStyles.scrollContent}>
-        <Text variant="titleLarge">settings</Text>
+        <Text variant="titleLarge" accessibilityRole="header">settings</Text>
 
         <Surface
           elevation={0}
@@ -588,7 +588,7 @@ export default function SettingsScreen() {
             { backgroundColor: theme.colors.surfaceContainerHighest },
           ]}
         >
-          <Text variant="titleMedium">account</Text>
+          <Text variant="titleMedium" accessibilityRole="header">account</Text>
           <View style={settingsStyles.infoRow}>
             <Text
               variant="labelLarge"
@@ -680,7 +680,7 @@ export default function SettingsScreen() {
               alignItems: "center",
             }}
           >
-            <Text variant="titleMedium">connection</Text>
+            <Text variant="titleMedium" accessibilityRole="header">connection</Text>
             {serverUrls.length > 0 && (
               <Button mode="text" compact onPress={handlePingAll}>
                 test all
@@ -923,10 +923,12 @@ export default function SettingsScreen() {
                 automatically make songs available offline while streaming
               </Text>
             </View>
-            <Switch
-              value={autoCacheEnabled}
-              onValueChange={handleToggleAutoCache}
-              disabled={clearingAutoCache}
+              <Switch
+                value={autoCacheEnabled}
+                onValueChange={handleToggleAutoCache}
+                disabled={clearingAutoCache}
+                accessibilityLabel="automatically make available offline"
+                accessibilityState={{ checked: autoCacheEnabled, disabled: clearingAutoCache }}
             />
           </View>
 
@@ -976,9 +978,11 @@ export default function SettingsScreen() {
                 only show downloaded music and pause all server requests
               </Text>
             </View>
-            <Switch
-              value={manualOfflineMode}
-              onValueChange={setManualOfflineMode}
+              <Switch
+                value={manualOfflineMode}
+                onValueChange={setManualOfflineMode}
+                accessibilityLabel="offline mode"
+                accessibilityState={{ checked: manualOfflineMode }}
             />
           </View>
         </Surface>
@@ -1006,9 +1010,11 @@ export default function SettingsScreen() {
                 pause queued caching on cellular connections
               </Text>
             </View>
-            <Switch
-              value={downloadWifiOnly}
-              onValueChange={handleToggleDownloadWifiOnly}
+              <Switch
+                value={downloadWifiOnly}
+                onValueChange={handleToggleDownloadWifiOnly}
+                accessibilityLabel="download over wi-fi only"
+                accessibilityState={{ checked: downloadWifiOnly }}
             />
           </View>
         </Surface>
@@ -1128,9 +1134,11 @@ export default function SettingsScreen() {
                 switcher
               </Text>
             </View>
-            <Switch
-              value={keepPlayingOnAppDismissed}
-              onValueChange={handleToggleKeepPlaying}
+              <Switch
+                value={keepPlayingOnAppDismissed}
+                onValueChange={handleToggleKeepPlaying}
+                accessibilityLabel="continue playback when app is closed"
+                accessibilityState={{ checked: keepPlayingOnAppDismissed }}
             />
           </View>
         </Surface>
@@ -1162,6 +1170,7 @@ export default function SettingsScreen() {
               value={hapticsEnabled}
               onValueChange={handleToggleHaptics}
               accessibilityLabel="haptic feedback"
+              accessibilityState={{ checked: hapticsEnabled }}
             />
           </View>
         </Surface>
@@ -1184,6 +1193,7 @@ export default function SettingsScreen() {
             }}
             accessibilityRole="button"
             accessibilityLabel="font family"
+            accessibilityValue={{ text: getFontOption(fontFamily).label }}
             testID="font-family-selector"
           >
             <View style={{ flex: 1, paddingRight: spacing.sm }}>
@@ -1260,6 +1270,7 @@ export default function SettingsScreen() {
                     }
                     accessibilityLabel={`show ${label}`}
                     accessibilityHint="controls whether this section appears on home"
+                    accessibilityState={{ checked: section.visible }}
                   />
                 </View>
               );
@@ -1289,6 +1300,7 @@ export default function SettingsScreen() {
               }}
               accessibilityRole="radio"
               accessibilityLabel="library only"
+              accessibilityState={{ selected: lyricsMode === "file_only" }}
             >
               <View style={{ flex: 1, paddingRight: spacing.sm }}>
                 <Text variant="bodyLarge">library only</Text>
@@ -1312,6 +1324,7 @@ export default function SettingsScreen() {
               }}
               accessibilityRole="radio"
               accessibilityLabel="library, then online"
+              accessibilityState={{ selected: lyricsMode === "file_first" }}
             >
               <View style={{ flex: 1, paddingRight: spacing.sm }}>
                 <Text variant="bodyLarge">library, then online</Text>
@@ -1337,6 +1350,7 @@ export default function SettingsScreen() {
               }}
               accessibilityRole="radio"
               accessibilityLabel="online first"
+              accessibilityState={{ selected: lyricsMode === "online_first" }}
             >
               <View style={{ flex: 1, paddingRight: spacing.sm }}>
                 <Text variant="bodyLarge">online first</Text>
@@ -1368,7 +1382,7 @@ export default function SettingsScreen() {
             { backgroundColor: theme.colors.surfaceContainerHighest },
           ]}
         >
-          <Text variant="titleMedium">diagnostics</Text>
+          <Text variant="titleMedium" accessibilityRole="header">diagnostics</Text>
           <Text
             variant="bodyMedium"
             style={{ color: theme.colors.onSurfaceVariant }}
@@ -1379,6 +1393,7 @@ export default function SettingsScreen() {
             mode="outlined"
             icon="text-box-search-outline"
             onPress={() => router.push("/event-log" as Href)}
+            accessibilityLabel="view event log"
             testID="settings-view-event-log"
           >
             view event log
@@ -1389,6 +1404,7 @@ export default function SettingsScreen() {
             onPress={handleExportLogs}
             loading={exportingLogs}
             disabled={exportingLogs}
+            accessibilityLabel="export debug logs"
             testID="settings-export-debug-logs"
           >
             export debug logs

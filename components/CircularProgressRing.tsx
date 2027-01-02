@@ -30,6 +30,7 @@ export interface CircularProgressRingProps {
    * Whether to display the percentage label (e.g. "45%") inside the circle.
    */
   showPercentage?: boolean;
+  accessibilityLabel?: string;
 }
 
 export function CircularProgressRing({
@@ -39,6 +40,7 @@ export function CircularProgressRing({
   color,
   trackColor,
   showPercentage = true,
+  accessibilityLabel,
 }: CircularProgressRingProps) {
   const theme = useAppTheme();
   const effectiveTrackColor = trackColor ?? theme.colors.surfaceContainerHighest;
@@ -61,6 +63,7 @@ export function CircularProgressRing({
       style={[styles.container, { width: size, height: size }]}
       accessible
       accessibilityRole="progressbar"
+      accessibilityLabel={accessibilityLabel ?? (progress < 0 ? "in progress" : `${Math.round(clamped * 100)}% complete`)}
       accessibilityValue={{
         min: 0,
         max: 100,

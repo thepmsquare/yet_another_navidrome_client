@@ -188,6 +188,8 @@ export default function EventLogScreen() {
             onPress={() => (hasDetails ? toggleExpanded(item.id) : undefined)}
             style={styles.entryPressable}
             accessibilityRole={hasDetails ? "button" : "text"}
+            accessibilityState={hasDetails ? { expanded: isExpanded } : undefined}
+            accessibilityLabel={hasDetails ? `${item.level}, ${item.tag}, ${item.message}` : undefined}
             testID={`event-log-entry-${item.id}`}
           >
             <View style={styles.entryHeader}>
@@ -277,7 +279,7 @@ export default function EventLogScreen() {
           onPress={() => router.back()}
           accessibilityLabel="back"
         />
-        <Appbar.Content title="event log" />
+        <Appbar.Content title="event log" accessibilityLabel="event log" />
         <Appbar.Action
           icon="content-copy"
           onPress={handleCopyAll}
@@ -304,6 +306,7 @@ export default function EventLogScreen() {
       <View style={styles.controls}>
         <Searchbar
           placeholder="search logs"
+          accessibilityLabel="search logs"
           value={searchQuery}
           onChangeText={setSearchQuery}
           style={[
@@ -328,6 +331,8 @@ export default function EventLogScreen() {
                 setLevelFilter(filter.value);
               }}
               testID={`event-log-filter-${filter.value}`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: levelFilter === filter.value }}
             >
               {filter.label}
             </Chip>

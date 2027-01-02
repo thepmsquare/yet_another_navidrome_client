@@ -229,11 +229,12 @@ export default function SearchScreen() {
   return (
     <Surface style={searchStyles.page}>
       <Appbar.Header statusBarHeight={0}>
-        <Appbar.Content title="search" />
+        <Appbar.Content title="search" accessibilityLabel="search" />
       </Appbar.Header>
 
       <Searchbar
         placeholder="search tracks, albums, artists..."
+        accessibilityLabel="search tracks, albums, artists, and playlists"
         onChangeText={setSearchQuery}
         value={searchQuery}
         onSubmitEditing={() => saveCurrentSearch()}
@@ -255,6 +256,7 @@ export default function SearchScreen() {
             showSelectedOverlay
             accessibilityRole="button"
             accessibilityLabel="offline"
+            accessibilityState={{ checked: effectiveOfflineOnly, disabled: manualOfflineMode }}
           >
             offline
           </Chip>
@@ -271,6 +273,9 @@ export default function SearchScreen() {
               onPress={() => setActiveCategory(cat.value)}
               style={searchStyles.chip}
               showSelectedOverlay
+              accessibilityRole="radio"
+              accessibilityLabel={cat.label}
+              accessibilityState={{ selected: activeCategory === cat.value }}
             >
               {cat.label}
             </Chip>
@@ -285,7 +290,7 @@ export default function SearchScreen() {
             keyboardShouldPersistTaps="handled"
           >
             <View style={searchStyles.recentHeader}>
-              <Text variant="titleMedium" style={searchStyles.recentTitle}>
+              <Text variant="titleMedium" accessibilityRole="header" style={searchStyles.recentTitle}>
                 recent searches
               </Text>
               <Button
@@ -359,7 +364,7 @@ export default function SearchScreen() {
           {songs.length > 0 && (
             <View>
               <View style={searchStyles.sectionHeader}>
-                <Text variant="titleMedium" style={searchStyles.sectionTitle}>
+              <Text variant="titleMedium" accessibilityRole="header" style={searchStyles.sectionTitle}>
                   tracks
                 </Text>
                 <Button
